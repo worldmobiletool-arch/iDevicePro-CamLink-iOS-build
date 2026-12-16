@@ -1,0 +1,207 @@
+// ============================================================
+// iDevicePro TEAM
+// DEVELOPER: SHERZOD99
+// ============================================================
+
+import SwiftUI
+import WebRTC
+
+/// The watching phone screen: remote video plus remote controls.
+struct ViewerScreen: View {
+
+    @StateObject private var model: ViewerModel
+    @Environment(\.dismiss) private var dismiss
+
+    init(roomCode: String) {
+        _model = StateObject(wrappedValue: ViewerModel(roomCode: roomCode))
+    }
+
+    var body: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+
+            RemoteVideoView(view: model.videoView)
+                .ignoresSafeArea()
+
+            if model.isWaiting {
+                waitingOverlay
+            }
+
+            VStack(spacing: 0) {
+                topBar
+                Spacer()
+                bottomBar
+            }
+        }
+        .navigationBarBackButtonHidden(true)
+        .onAppear { model.start() }
+        .onDisappear { model.stop() }
+    }
+
+    // MARK: - Waiting
+
+    private var waitingOverlay: some View {
+        VStack(spacing: 18) {
+            ProgressView()
+                .progressViewStyle(.circular)
+                .tint(Theme.accent)
+                .scaleEffect(1.4)
+            Text(model.status)
+                .font(.system(size: 14))
+                .foregroundStyle(Theme.textDim)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 40)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Theme.bgDeep.opacity(0.55))
+    }
+
+    // MARK: - Top bar
+
+    private var topBar: some View {
+        HStack(spacing: 12) {
+            HStack(spacing: 7) {
+                Circle()
+                    .fill(model.isLive ? Theme.err : Theme.textFaint)
+                    .frame(width: 7, height: 7)
+                Text(model.isLive ? "В эфире" : "Ожидание")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(Theme.text)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .background(Theme.surface2.opacity(0.6))
+            .clipShape(Capsule())
+            .overlay(Capsule().stroke(Color.white.opacity(0.2), lineWidth: 1))
+
+            Text(model.roomCode)
+                .font(.system(size: 15, weight: .bold, design: .monospaced))
+                .kerning(3)
+                .foregroundStyle(Theme.textDim)
+
+            Spacer()
+
+            Button {
+                model.stop()
+                dismiss()
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(Theme.text)
+                    .frame(width: 42, height: 42)
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 8)
+        .padding(.bottom, 26)
+        .background(
+            LinearGradient(
+                colors: [Theme.bgDeep.opacity(0.94), Theme.bgDeep.opacity(0.7), .clear],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        )
+    }
+
+    // MARK: - Bottom bar
+
+    private var bottomBar: some View {
+        HStack(spacing: 16) {
+            controlButton(icon: "arrow.triangle.2.circlepath.camera", label: "Камера", tint: Theme.text) {
+                model.switchCamera()
+            }
+
+            controlButton(
+                icon: "bolt.fill",
+                label: "Фонарик",
+                tint: model.torchOn ? Theme.warn : Theme.text,
+                dim: !model.torchOn
+            ) {
+                model.toggleTorch()
+            }
+
+            controlButton(
+                icon: model.soundOn ? "speaker.wave.2.fill" : "speaker.slash.fill",
+                label: "Звук",
+                tint: Theme.text,
+                dim: !model.soundOn
+            ) {
+                model.toggleSound()
+            }
+
+            controlButton(
+                icon: "hifispeaker.fill",
+                label: "Динамик",
+                tint: Theme.text,
+                dim: !model.speakerOn
+            ) {
+                model.toggleSpeaker()
+            }
+
+            controlButton(icon: "stop.fill", label: "Выйти", tint: Theme.err) {
+                model.stop()
+                dismiss()
+            }
+        }
+        .padding(.top, 22)
+        .padding(.bottom, 26)
+        .frame(maxWidth: .infinity)
+        .background(
+            LinearGradient(
+                colors: [.clear, Theme.bgDeep.opacity(0.9), Theme.bgDeep.opacity(0.96)],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        )
+    }
+
+    private func controlButton(
+        icon: String,
+        label: String,
+        tint: Color,
+        dim: Bool = false,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            VStack(spacing: 6) {
+                ZStack {
+                    Circle()
+                        .fill(Theme.surface2.opacity(0.8))
+                        .overlay(Circle().stroke(Color.white.opacity(0.2), lineWidth: 1))
+                    Image(systemName: icon)
+                        .font(.system(size: 21, weight: .medium))
+                        .foregroundStyle(tint)
+                }
+                .frame(width: 54, height: 54)
+                .opacity(dim ? 0.55 : 1)
+
+                Text(label)
+                    .font(.system(size: 10))
+                    .foregroundStyle(Theme.textDim)
+                    .lineLimit(1)
+            }
+            .frame(width: 58)
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+// MARK: - Remote video wrapper
+
+/// Wraps RTCMTLVideoView so SwiftUI can show the incoming video.
+struct RemoteVideoView: UIViewRepresentable {
+
+    let view: RTCMTLVideoView?
+
+    func makeUIView(context: Context) -> RTCMTLVideoView {
+        let renderer = view ?? RTCMTLVideoView()
+        renderer.videoContentMode = .scaleAspectFill
+        return renderer
+    }
+
+    func updateUIView(_ uiView: RTCMTLVideoView, context: Context) {}
+}
+
+// ============================================================
+// iDevicePro TEAM DEVELOPER (SHERZOD99)
+// ============================================================
