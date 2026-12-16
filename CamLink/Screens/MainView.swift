@@ -38,7 +38,10 @@ struct MainView: View {
             .sheet(isPresented: $showSettings) {
                 ServerSettingsView()
             }
-            .alert("Ошибка", isPresented: .constant(errorText != nil)) {
+            .alert("Ошибка", isPresented: Binding(
+                get: { errorText != nil },
+                set: { if !$0 { errorText = nil } }
+            )) {
                 Button("OK") { errorText = nil }
             } message: {
                 Text(errorText ?? "")
@@ -161,9 +164,10 @@ struct MainView: View {
                         .stroke(Theme.stroke, lineWidth: 1)
                 )
                 .padding(.top, 18)
-                .onChange(of: code) { _, newValue in
+                .onChange(of: code) { newValue in
                     let digits = newValue.filter(\.isNumber)
-                    code = String(digits.prefix(6))
+                    let clean = String(digits.prefix(6))
+                    if clean != newValue { code = clean }
                 }
 
             Button {

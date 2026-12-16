@@ -125,7 +125,6 @@ final class CameraSource: NSObject {
         capturer.stopCapture()
         capturer.startCapture(with: device, format: format, fps: 30)
         isFrontCamera = next
-        previewView?.cameraPreviewLayer?.connection?.isVideoMirrored = next
     }
 
     func setMicEnabled(_ enabled: Bool) {

@@ -71,10 +71,9 @@ final class PeerSession: NSObject {
         // the viewer owns the control channel, so it is part of the offer
         let config = RTCDataChannelConfiguration()
         config.isOrdered = true
-        if let channel = pc.dataChannel(forLabel: Self.controlChannel, configuration: config) {
-            dataChannel = channel
-            channel.delegate = self
-        }
+        let channel = pc.dataChannel(forLabel: Self.controlChannel, configuration: config)
+        dataChannel = channel
+        channel.delegate = self
 
         let constraints = RTCMediaConstraints(
             mandatoryConstraints: [
@@ -226,7 +225,7 @@ extension PeerSession: RTCPeerConnectionDelegate {
                 "type": "candidate",
                 "candidate": candidate.sdp,
                 "sdpMid": candidate.sdpMid ?? "",
-                "sdpMLineIndex": candidate.sdpMLineIndex
+                "sdpMLineIndex": Int(candidate.sdpMLineIndex)
             ]
         )
     }

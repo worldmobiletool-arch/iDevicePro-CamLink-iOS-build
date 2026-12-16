@@ -3,7 +3,6 @@
 # DEVELOPER: SHERZOD99
 # ============================================================
 # Builds an UNSIGNED iDevicePro CamLink .ipa on a macOS runner.
-# The .ipa is packaged for sideloading (AltStore / Sideloadly / TrollStore).
 
 name: Build iOS IPA
 
@@ -44,6 +43,7 @@ jobs:
 
       - name: Build (unsigned, device)
         run: |
+          set +e
           xcodebuild build \
             -project CamLink.xcodeproj \
             -scheme CamLink \
@@ -55,7 +55,19 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=NO \
             DEVELOPMENT_TEAM="" \
-            ONLY_ACTIVE_ARCH=NO
+            ONLY_ACTIVE_ARCH=NO > build.log 2>&1
+          STATUS=$?
+
+          echo "=== xcodebuild exit: $STATUS ==="
+          echo "=== ERRORS ==="
+          grep -E "error:" build.log | sed 's|/Users/runner/work/[^ ]*/||' | sort -u | head -60
+          echo "=== END ERRORS ==="
+
+          if [ $STATUS -ne 0 ]; then
+            echo "=== last 40 lines ==="
+            tail -40 build.log
+            exit $STATUS
+          fi
 
       - name: Package .ipa
         run: |

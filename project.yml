@@ -40,7 +40,7 @@ targets:
         product: WebRTC
 
     info:
-      path: CamLink/Resources/Info.plist
+      path: CamLink/Info.plist
       properties:
         CFBundleDisplayName: iDevicePro CamLink
         CFBundleName: CamLink

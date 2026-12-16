@@ -113,11 +113,6 @@ extension BroadcastModel: SignalingClient.Listener {
             return
         }
 
-        if let preview = previewView, let track = camera.videoTrack {
-            preview.cameraPreviewLayer?.session = nil
-            // RTCCameraPreviewView shows the capture session automatically
-            _ = track
-        }
         isReady = true
     }
 
