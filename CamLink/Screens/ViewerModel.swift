@@ -89,15 +89,15 @@ final class ViewerModel: NSObject, ObservableObject {
     }
 
     /// The remote sound is played by WebRTC through the playback category.
+    /// Muting is done on the WebRTC audio track, not on the audio session.
     private func applyAudio() {
-        let session = AVAudioSession.sharedInstance()
+        let audioSession = AVAudioSession.sharedInstance()
         do {
-            try session.setCategory(.playback, mode: .default, options: [.defaultToSpeaker])
-            try session.setActive(true)
+            try audioSession.setCategory(.playback, mode: .default, options: [])
+            try audioSession.setActive(true)
         } catch {
             print("CamLink: audio session \(error.localizedDescription)")
         }
-        session.isMuted = !soundOn
     }
 
     private func scheduleReconnect() {

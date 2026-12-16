@@ -4,6 +4,8 @@
 // ============================================================
 
 import Foundation
+import AVFoundation
+import CoreMedia
 import WebRTC
 
 /// Owns the camera and the microphone. One instance is shared by every

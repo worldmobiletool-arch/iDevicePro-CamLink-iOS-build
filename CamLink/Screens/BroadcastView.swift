@@ -4,6 +4,7 @@
 // ============================================================
 
 import SwiftUI
+import UIKit
 import WebRTC
 
 /// The camera phone screen: preview, room code and the controls.

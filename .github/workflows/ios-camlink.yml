@@ -59,13 +59,11 @@ jobs:
           STATUS=$?
 
           echo "=== xcodebuild exit: $STATUS ==="
-          echo "=== ERRORS ==="
-          grep -E "error:" build.log | sed 's|/Users/runner/work/[^ ]*/||' | sort -u | head -60
-          echo "=== END ERRORS ==="
 
           if [ $STATUS -ne 0 ]; then
-            echo "=== last 40 lines ==="
-            tail -40 build.log
+            echo "=== COMPILE ERRORS (unique) ==="
+            grep -E "error:" build.log | sed 's|/Users/runner/work/[^/]*/[^/]*/||' | sort -u | head -40
+            echo "=== END ==="
             exit $STATUS
           fi
 
