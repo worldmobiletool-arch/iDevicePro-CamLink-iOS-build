@@ -10,9 +10,6 @@ name: Build iOS IPA
 on:
   push:
     branches: [ main ]
-    paths:
-      - 'iDevicePro CamLink iOS/**'
-      - '.github/workflows/ios-camlink.yml'
   workflow_dispatch:
 
 jobs:
@@ -34,13 +31,11 @@ jobs:
         run: brew install xcodegen
 
       - name: Generate Xcode project
-        working-directory: iDevicePro CamLink iOS
         run: |
           xcodegen generate --spec project.yml
           ls -la
 
       - name: Resolve Swift packages
-        working-directory: iDevicePro CamLink iOS
         run: |
           xcodebuild -resolvePackageDependencies \
             -project CamLink.xcodeproj \
@@ -48,7 +43,6 @@ jobs:
             -clonedSourcePackagesDirPath .spm
 
       - name: Build (unsigned, device)
-        working-directory: iDevicePro CamLink iOS
         run: |
           xcodebuild build \
             -project CamLink.xcodeproj \
@@ -64,7 +58,6 @@ jobs:
             ONLY_ACTIVE_ARCH=NO
 
       - name: Package .ipa
-        working-directory: iDevicePro CamLink iOS
         run: |
           APP_PATH=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -1)
           echo "App: $APP_PATH"
@@ -84,7 +77,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: iDevicePro-CamLink-ipa
-          path: iDevicePro CamLink iOS/iDevicePro-CamLink-1.0.0.ipa
+          path: iDevicePro-CamLink-1.0.0.ipa
           retention-days: 30
 
 # ============================================================
