@@ -76,7 +76,7 @@ struct ViewerScreen: View {
 
             Text(model.roomCode)
                 .font(.system(size: 15, weight: .bold, design: .monospaced))
-                .kerning(3)
+                
                 .foregroundStyle(Theme.textDim)
 
             Spacer()

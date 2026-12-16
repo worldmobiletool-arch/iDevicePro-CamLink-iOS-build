@@ -56,11 +56,11 @@ struct BroadcastView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("КОД КОМНАТЫ")
                         .font(.system(size: 10.5))
-                        .kerning(1)
+                        
                         .foregroundStyle(Theme.textDim)
                     Text(model.roomCode.isEmpty ? "------" : model.roomCode)
                         .font(.system(size: 30, weight: .bold, design: .monospaced))
-                        .kerning(6)
+                        
                         .foregroundStyle(Theme.text)
                 }
 

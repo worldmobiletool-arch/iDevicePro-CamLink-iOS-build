@@ -165,7 +165,7 @@ struct MainView: View {
                 .multilineTextAlignment(.center)
                 .font(.system(size: 24, weight: .bold, design: .monospaced))
                 .foregroundStyle(Theme.text)
-                .tracking(8)
+                
                 .frame(height: 58)
                 .background(Theme.surface)
                 .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -237,7 +237,7 @@ struct MainView: View {
     private var footer: some View {
         Text("iDevicePro TEAM · SHERZOD99")
             .font(.system(size: 11))
-            .tracking(0.4)
+            
             .foregroundStyle(Theme.textFaint)
             .padding(.top, 22)
     }
@@ -251,7 +251,7 @@ struct MainView: View {
                 .foregroundStyle(tint)
             Text(text)
                 .font(.system(size: 10.5, weight: .bold))
-                .tracking(1.2)
+                
                 .foregroundStyle(Theme.text)
         }
         .padding(.horizontal, 13)
