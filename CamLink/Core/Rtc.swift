@@ -78,7 +78,7 @@ enum Rtc {
         guard let sdp = data["candidate"] as? String, !sdp.isEmpty else { return nil }
         let mid = data["sdpMid"] as? String ?? ""
         let index = Int32(data["sdpMLineIndex"] as? Int ?? 0)
-        return RTCIceCandidate(sdp: sdp, sdpMid: mid, sdpMLineIndex: index)
+        return RTCIceCandidate(sdp: sdp, sdpMLineIndex: index, sdpMid: mid)
     }
 }
 

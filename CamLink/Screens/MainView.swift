@@ -15,26 +15,35 @@ struct MainView: View {
     @State private var errorText: String?
 
     var body: some View {
-        NavigationStack {
-            ScrollView(showsIndicators: false) {
-                VStack(spacing: 0) {
-                    header
-                    broadcastCard
-                    viewerCard
-                    securityNote
-                    footer
+        NavigationView {
+            ZStack {
+                Theme.bg.ignoresSafeArea()
+
+                ScrollView(showsIndicators: false) {
+                    VStack(spacing: 0) {
+                        header
+                        broadcastCard
+                        viewerCard
+                        securityNote
+                        footer
+                    }
+                    .padding(.horizontal, 20)
+                    .padding(.top, 8)
+                    .padding(.bottom, 28)
                 }
-                .padding(.horizontal, 20)
-                .padding(.top, 8)
-                .padding(.bottom, 28)
+
+                // hidden navigation links driven by the buttons
+                NavigationLink(isActive: $goBroadcast) {
+                    BroadcastView()
+                } label: { EmptyView() }
+                .hidden()
+
+                NavigationLink(isActive: $goViewer) {
+                    ViewerScreen(roomCode: code)
+                } label: { EmptyView() }
+                .hidden()
             }
-            .background(Theme.bg.ignoresSafeArea())
-            .navigationDestination(isPresented: $goBroadcast) {
-                BroadcastView()
-            }
-            .navigationDestination(isPresented: $goViewer) {
-                ViewerScreen(roomCode: code)
-            }
+            .navigationBarHidden(true)
             .sheet(isPresented: $showSettings) {
                 ServerSettingsView()
             }
@@ -47,6 +56,7 @@ struct MainView: View {
                 Text(errorText ?? "")
             }
         }
+        .navigationViewStyle(.stack)
         .tint(Theme.accent)
     }
 
@@ -155,7 +165,7 @@ struct MainView: View {
                 .multilineTextAlignment(.center)
                 .font(.system(size: 24, weight: .bold, design: .monospaced))
                 .foregroundStyle(Theme.text)
-                .kerning(8)
+                .tracking(8)
                 .frame(height: 58)
                 .background(Theme.surface)
                 .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -227,7 +237,7 @@ struct MainView: View {
     private var footer: some View {
         Text("iDevicePro TEAM · SHERZOD99")
             .font(.system(size: 11))
-            .kerning(0.4)
+            .tracking(0.4)
             .foregroundStyle(Theme.textFaint)
             .padding(.top, 22)
     }
@@ -241,7 +251,7 @@ struct MainView: View {
                 .foregroundStyle(tint)
             Text(text)
                 .font(.system(size: 10.5, weight: .bold))
-                .kerning(1.2)
+                .tracking(1.2)
                 .foregroundStyle(Theme.text)
         }
         .padding(.horizontal, 13)
@@ -260,7 +270,7 @@ struct ServerSettingsView: View {
     @State private var server = Config.server
 
     var body: some View {
-        NavigationStack {
+        NavigationView {
             Form {
                 Section {
                     TextField("wss://адрес:порт", text: $server)
@@ -296,6 +306,7 @@ struct ServerSettingsView: View {
                 }
             }
         }
+        .navigationViewStyle(.stack)
     }
 }
 

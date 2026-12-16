@@ -71,9 +71,10 @@ final class PeerSession: NSObject {
         // the viewer owns the control channel, so it is part of the offer
         let config = RTCDataChannelConfiguration()
         config.isOrdered = true
-        let channel = pc.dataChannel(forLabel: Self.controlChannel, configuration: config)
-        dataChannel = channel
-        channel.delegate = self
+        if let channel = pc.dataChannel(forLabel: Self.controlChannel, configuration: config) {
+            dataChannel = channel
+            channel.delegate = self
+        }
 
         let constraints = RTCMediaConstraints(
             mandatoryConstraints: [
@@ -112,10 +113,10 @@ final class PeerSession: NSObject {
             self.flushCandidates()
 
             if let video {
-                pc.add(video, streamId: Self.streamId)
+                pc.add(video, streamIds: [Self.streamId])
             }
             if let audio {
-                pc.add(audio, streamId: Self.streamId)
+                pc.add(audio, streamIds: [Self.streamId])
             }
 
             let constraints = RTCMediaConstraints(
