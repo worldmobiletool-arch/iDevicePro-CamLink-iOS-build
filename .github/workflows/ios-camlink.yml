@@ -1,0 +1,95 @@
+# ============================================================
+# iDevicePro TEAM
+# DEVELOPER: SHERZOD99
+# ============================================================
+# Builds an UNSIGNED iDevicePro CamLink .ipa on a macOS runner.
+
+name: Build iOS IPA
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build CamLink IPA
+    runs-on: macos-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: |
+          xcodebuild -version
+          xcode-select -p
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: |
+          xcodegen generate --spec project.yml
+          ls -la
+
+      - name: Resolve Swift packages
+        run: |
+          xcodebuild -resolvePackageDependencies \
+            -project CamLink.xcodeproj \
+            -scheme CamLink \
+            -clonedSourcePackagesDirPath .spm
+
+      - name: Build (unsigned, device)
+        run: |
+          set +e
+          xcodebuild build \
+            -project CamLink.xcodeproj \
+            -scheme CamLink \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            -clonedSourcePackagesDirPath .spm \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            DEVELOPMENT_TEAM="" \
+            ONLY_ACTIVE_ARCH=NO > build.log 2>&1
+          STATUS=$?
+
+          echo "=== xcodebuild exit: $STATUS ==="
+
+          if [ $STATUS -ne 0 ]; then
+            echo "=== COMPILE ERRORS (unique) ==="
+            grep -E "error:" build.log | sed 's|/Users/runner/work/[^/]*/[^/]*/||' | sort -u | head -40
+            echo "=== END ==="
+            exit $STATUS
+          fi
+
+      - name: Package .ipa
+        run: |
+          APP_PATH=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -1)
+          echo "App: $APP_PATH"
+          if [ -z "$APP_PATH" ]; then
+            echo "::error::No .app produced"
+            exit 1
+          fi
+
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/
+          zip -qry iDevicePro-CamLink-2.2.0.ipa Payload
+
+          ls -lh iDevicePro-CamLink-2.2.0.ipa
+          unzip -l iDevicePro-CamLink-2.2.0.ipa | head -20
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: iDevicePro-CamLink-ipa
+          path: iDevicePro-CamLink-2.2.0.ipa
+          retention-days: 30
+
+# ============================================================
+# iDevicePro TEAM DEVELOPER (SHERZOD99)
+# ============================================================

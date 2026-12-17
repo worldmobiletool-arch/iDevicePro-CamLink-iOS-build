@@ -1,0 +1,89 @@
+# ============================================================
+# iDevicePro TEAM
+# DEVELOPER: SHERZOD99
+# ============================================================
+# XcodeGen project description for iDevicePro CamLink (iOS).
+# The GitHub Actions runner generates CamLink.xcodeproj from this file.
+
+name: CamLink
+
+options:
+  bundleIdPrefix: com.idevicepro
+  deploymentTarget:
+    iOS: "15.0"
+  createIntermediateGroups: true
+  groupSortPosition: top
+
+packages:
+  WebRTC:
+    url: https://github.com/stasel/WebRTC
+    from: 159.0.0
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    IPHONEOS_DEPLOYMENT_TARGET: "15.0"
+    ENABLE_BITCODE: NO
+    ONLY_ACTIVE_ARCH: NO
+
+targets:
+  CamLink:
+    type: application
+    platform: iOS
+    deploymentTarget: "15.0"
+
+    sources:
+      - path: CamLink
+
+    dependencies:
+      - package: WebRTC
+        product: WebRTC
+
+    info:
+      path: CamLink/Resources/Info.plist
+      properties:
+        CFBundleDisplayName: iDevicePro CamLink
+        CFBundleName: CamLink
+        CFBundleShortVersionString: "2.2.0"
+        CFBundleVersion: "4"
+        LSRequiresIPhoneOS: true
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+        UIRequiredDeviceCapabilities:
+          - armv7
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        NSCameraUsageDescription: >-
+          CamLink использует камеру, чтобы передавать видео на ваш второй телефон.
+        NSMicrophoneUsageDescription: >-
+          CamLink использует микрофон, чтобы передавать звук на ваш второй телефон.
+        NSPhotoLibraryUsageDescription: >-
+          CamLink сохраняет снимок экрана в вашу галерею.
+        UIStatusBarStyle: UIStatusBarStyleLightContent
+        UIViewControllerBasedStatusBarAppearance: false
+        ITSAppUsesNonExemptEncryption: false
+
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.idevicepro.camlink
+        PRODUCT_NAME: CamLink
+        MARKETING_VERSION: "2.2.0"
+        CURRENT_PROJECT_VERSION: "4"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGNING_REQUIRED: NO
+        CODE_SIGNING_ALLOWED: NO
+        CODE_SIGN_IDENTITY: ""
+        DEVELOPMENT_TEAM: ""
+        SWIFT_OPTIMIZATION_LEVEL: "-O"
+        SWIFT_COMPILATION_MODE: wholemodule
+
+# ============================================================
+# iDevicePro TEAM DEVELOPER (SHERZOD99)
+# ============================================================
