@@ -217,7 +217,7 @@ extension ViewerModel: PeerSession.Listener {
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
             self.isWaiting = false
-            track.add(self.videoView)
+            if let view = self.videoView { track.add(view) }
         }
     }
 }
