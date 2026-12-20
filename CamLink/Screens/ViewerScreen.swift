@@ -84,7 +84,7 @@ struct ViewerScreen: View {
             Spacer()
 
             Button {
-                model.stop()
+                model.stopByUser()
                 dismiss()
             } label: {
                 Image(systemName: "xmark")
@@ -141,7 +141,7 @@ struct ViewerScreen: View {
             }
 
             controlButton(icon: "stop.fill", label: "Выйти", tint: Theme.err) {
-                model.stop()
+                model.stopByUser()
                 dismiss()
             }
         }

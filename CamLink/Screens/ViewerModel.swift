@@ -59,6 +59,11 @@ final class ViewerModel: NSObject, ObservableObject {
         Rtc.initialize()
         status = "Подключаемся…"
 
+        // remember this camera so the app opens it again by itself
+        if !roomCode.isEmpty && !password.isEmpty {
+            Config.setWatch(name: roomCode, pass: password)
+        }
+
         let client = SignalingClient(serverURL: Config.server, listener: self)
         signaling = client
         client.connect()
@@ -74,6 +79,12 @@ final class ViewerModel: NSObject, ObservableObject {
         signaling = nil
         session?.close()
         session = nil
+    }
+
+    /// The user pressed "Выйти" — do not open this camera again by itself.
+    func stopByUser() {
+        Config.clearWatch()
+        stop()
     }
 
     // MARK: - Controls
@@ -119,8 +130,9 @@ final class ViewerModel: NSObject, ObservableObject {
 
     private func scheduleReconnect() {
         reconnectAttempts += 1
-        guard reconnectAttempts <= maxReconnect else { return }
-        let delay = min(2.0 * Double(reconnectAttempts), 10.0)
+        // keep trying forever: the camera phone may be rebooting or the
+        // network may come back later
+        let delay = min(2.0 * Double(reconnectAttempts), 15.0)
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
             guard let self else { return }
             self.status = "Подключаемся…"
@@ -176,16 +188,24 @@ extension ViewerModel: SignalingClient.Listener {
         isLive = false
         isWaiting = true
         status = "Передача завершена"
+        // the camera phone may come back (reboot, network drop) — keep trying
+        scheduleReconnect()
     }
 
     func onError(reason: String) {
         isWaiting = true
         switch reason {
-        case "no-such-room": status = "Комната не найдена. Проверьте имя."
-        case "room-full": status = "Комната переполнена"
+        case "no-such-room":
+            status = "Комната не найдена. Проверьте имя."
+            scheduleReconnect()
+        case "room-full":
+            status = "Комната переполнена"
+            scheduleReconnect()
         case "wrong-pass": status = "Неверный пароль"
         case "bad-name": status = "Имя: 3–24 символа, латиница, цифры, _ . -"
-        default: status = "Нет связи с сервером"
+        default:
+            status = "Нет связи с сервером"
+            scheduleReconnect()
         }
     }
 
@@ -220,6 +240,7 @@ extension ViewerModel: PeerSession.Listener {
                 self.isLive = false
                 self.isWaiting = true
                 self.status = "Связь потеряна"
+                self.scheduleReconnect()
             default:
                 break
             }

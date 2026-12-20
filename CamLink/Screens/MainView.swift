@@ -14,6 +14,7 @@ struct MainView: View {
     @State private var pass = Config.password
     @State private var goBroadcast = false
     @State private var goConnect = false
+    @State private var goAutoWatch = false
     @State private var showSettings = false
     @State private var errorText: String?
 
@@ -45,6 +46,17 @@ struct MainView: View {
                     ConnectView()
                 } label: { EmptyView() }
                 .hidden()
+
+                // the camera that was being watched opens by itself
+                NavigationLink(isActive: $goAutoWatch) {
+                    ViewerScreen(roomCode: Config.watchName, password: Config.watchPass)
+                } label: { EmptyView() }
+                .hidden()
+            }
+            .onAppear {
+                if Config.isAutoWatch && !Config.watchName.isEmpty && !Config.watchPass.isEmpty {
+                    goAutoWatch = true
+                }
             }
             .navigationBarHidden(true)
             .sheet(isPresented: $showSettings) {
@@ -300,6 +312,8 @@ struct MainView: View {
 
         Config.username = cleanName
         Config.password = pass
+        // this phone is the camera now — it must not auto-open the viewer
+        Config.clearWatch()
         goBroadcast = true
     }
 }

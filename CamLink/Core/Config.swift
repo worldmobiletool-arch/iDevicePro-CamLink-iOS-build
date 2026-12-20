@@ -15,6 +15,9 @@ enum Config {
     private static let keyName = "camlink.username"
     private static let keyPass = "camlink.password"
     private static let keyStreaming = "camlink.streaming"
+    private static let keyWatchName = "camlink.watch.name"
+    private static let keyWatchPass = "camlink.watch.pass"
+    private static let keyAutoWatch = "camlink.watch.auto"
 
     // MARK: - Server
 
@@ -52,6 +55,35 @@ enum Config {
     static var isStreaming: Bool {
         get { UserDefaults.standard.bool(forKey: keyStreaming) }
         set { UserDefaults.standard.set(newValue, forKey: keyStreaming) }
+    }
+
+    // MARK: - Auto watch (viewer side)
+
+    /// The camera phone this phone was watching last.
+    static var watchName: String {
+        get { UserDefaults.standard.string(forKey: keyWatchName) ?? "" }
+        set { UserDefaults.standard.set(newValue.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(), forKey: keyWatchName) }
+    }
+
+    static var watchPass: String {
+        get { UserDefaults.standard.string(forKey: keyWatchPass) ?? "" }
+        set { UserDefaults.standard.set(newValue, forKey: keyWatchPass) }
+    }
+
+    /// True while the viewer should open the last camera by itself.
+    static var isAutoWatch: Bool {
+        get { UserDefaults.standard.bool(forKey: keyAutoWatch) }
+        set { UserDefaults.standard.set(newValue, forKey: keyAutoWatch) }
+    }
+
+    static func setWatch(name: String, pass: String) {
+        watchName = name
+        watchPass = pass
+        isAutoWatch = true
+    }
+
+    static func clearWatch() {
+        isAutoWatch = false
     }
 
     // MARK: - Validation
