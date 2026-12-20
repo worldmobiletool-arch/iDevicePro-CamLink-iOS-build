@@ -54,7 +54,10 @@ struct MainView: View {
                 .hidden()
             }
             .onAppear {
-                if Config.isAutoWatch && !Config.watchName.isEmpty && !Config.watchPass.isEmpty {
+                // the camera was on — restore it by itself
+                if Config.isStreaming && !Config.username.isEmpty && !Config.password.isEmpty {
+                    goBroadcast = true
+                } else if Config.isAutoWatch && !Config.watchName.isEmpty && !Config.watchPass.isEmpty {
                     goAutoWatch = true
                 }
             }

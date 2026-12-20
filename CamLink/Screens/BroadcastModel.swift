@@ -50,6 +50,9 @@ final class BroadcastModel: NSObject, ObservableObject {
         Rtc.initialize()
         status = "Подключение к серверу…"
 
+        // the camera was on — remember it so the app can restore it
+        Config.isStreaming = true
+
         // The camera phone records the microphone and plays the remote sound.
         let audioSession = AVAudioSession.sharedInstance()
         do {
@@ -69,6 +72,7 @@ final class BroadcastModel: NSObject, ObservableObject {
     }
 
     func stop() {
+        Config.isStreaming = false
         signaling?.close()
         signaling = nil
 
