@@ -153,6 +153,13 @@ extension ViewerModel: SignalingClient.Listener {
         reconnectAttempts = 0
         iceServers = Rtc.iceServers(from: ice)
 
+        // a reconnect creates a fresh peer — drop the old one first
+        if let track = remoteTrack, let view = videoView {
+            track.remove(view)
+        }
+        remoteTrack = nil
+        session?.close()
+
         let session = PeerSession(
             tag: viewerId,
             servers: iceServers,
