@@ -24,6 +24,9 @@ final class CameraSource: NSObject {
     private(set) var isFrontCamera = false
     private(set) var isMicEnabled = true
 
+    /// True once the camera is capturing (the offer is answered only then).
+    private(set) var isStarted = false
+
     /// The capture session that feeds the local preview view.
     var captureSession: AVCaptureSession? { capturer?.captureSession }
 
@@ -46,6 +49,8 @@ final class CameraSource: NSObject {
     // MARK: - Start
 
     func start() -> Bool {
+        if isStarted { return true }
+
         // ---- video ----
         let source = factory.videoSource()
         videoSource = source
@@ -55,11 +60,13 @@ final class CameraSource: NSObject {
 
         guard let device = Self.device(front: false) else {
             print("CamLink: no camera available")
+            stop()
             return false
         }
 
         guard let format = Self.bestFormat(for: device) else {
             print("CamLink: no suitable camera format")
+            stop()
             return false
         }
 
@@ -77,6 +84,7 @@ final class CameraSource: NSObject {
         audioTrack.isEnabled = true
         self.audioTrack = audioTrack
 
+        isStarted = true
         return true
     }
 
@@ -146,6 +154,7 @@ final class CameraSource: NSObject {
     }
 
     func stop() {
+        isStarted = false
         capturer?.stopCapture()
         capturer = nil
         videoTrack = nil

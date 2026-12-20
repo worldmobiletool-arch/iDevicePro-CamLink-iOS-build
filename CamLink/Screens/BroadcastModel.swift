@@ -31,6 +31,9 @@ final class BroadcastModel: NSObject, ObservableObject {
     /// viewer id -> its own peer connection
     private var sessions: [String: PeerSession] = [:]
 
+    /// Offers that arrived before the camera was ready.
+    private var pendingOffers: [String: [String: Any]] = [:]
+
     private var reconnectAttempts = 0
     private let maxReconnect = 5
 
@@ -76,6 +79,7 @@ final class BroadcastModel: NSObject, ObservableObject {
         signaling?.close()
         signaling = nil
 
+        pendingOffers.removeAll()
         for session in sessions.values {
             session.close()
         }
@@ -105,11 +109,8 @@ final class BroadcastModel: NSObject, ObservableObject {
 
     private func scheduleReconnect() {
         reconnectAttempts += 1
-        guard reconnectAttempts <= maxReconnect else {
-            status = "Нет связи с сервером"
-            return
-        }
-        let delay = min(2.0 * Double(reconnectAttempts), 10.0)
+        // keep trying forever: the network may come back later
+        let delay = min(2.0 * Double(reconnectAttempts), 15.0)
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
             guard let self else { return }
             self.status = "Подключение к серверу…"
@@ -128,6 +129,18 @@ extension BroadcastModel: SignalingClient.Listener {
         status = "Ожидание подключения…"
 
         iceServers = Rtc.iceServers(from: ice)
+
+        // the camera may already be running (room re-created after a reconnect)
+        if let existing = camera, existing.isStarted {
+            previewView?.captureSession = existing.captureSession
+            isReady = true
+            flushPendingOffers()
+            return
+        }
+
+        // a previous, half-opened camera must not stay behind
+        camera?.stop()
+        camera = nil
 
         // The camera and the microphone need the user's permission first.
         CameraSource.requestPermissions { [weak self] granted in
@@ -148,6 +161,7 @@ extension BroadcastModel: SignalingClient.Listener {
             // Show what is being sent in the local preview.
             self.previewView?.captureSession = camera.captureSession
             self.isReady = true
+            self.flushPendingOffers()
         }
     }
 
@@ -161,6 +175,7 @@ extension BroadcastModel: SignalingClient.Listener {
     }
 
     func onViewerLeft(viewerId: String) {
+        pendingOffers.removeValue(forKey: viewerId)
         sessions.removeValue(forKey: viewerId)?.close()
         viewerCount = sessions.count
         if sessions.isEmpty {
@@ -169,23 +184,17 @@ extension BroadcastModel: SignalingClient.Listener {
     }
 
     func onSignal(from: String, data: [String: Any]) {
-        guard let camera else { return }
         let type = data["type"] as? String ?? ""
 
         switch type {
         case "offer":
-            // a viewer starts a session: build a fresh peer for it
-            sessions.removeValue(forKey: from)?.close()
-
-            let session = PeerSession(
-                tag: from,
-                servers: iceServers,
-                isBroadcaster: true,
-                listener: self
-            )
-            sessions[from] = session
-            session.acceptOffer(data, video: camera.videoTrack, audio: camera.audioTrack)
-            viewerCount = sessions.count
+            // the camera may still be opening (permission dialog, reconnect) —
+            // keep the offer and answer it as soon as the camera is ready
+            guard let camera, camera.isStarted else {
+                pendingOffers[from] = data
+                return
+            }
+            handleOffer(from: from, data: data, camera: camera)
 
         case "answer":
             sessions[from]?.acceptAnswer(data)
@@ -198,16 +207,48 @@ extension BroadcastModel: SignalingClient.Listener {
         }
     }
 
+    private func handleOffer(from: String, data: [String: Any], camera: CameraSource) {
+        // a viewer starts a session: build a fresh peer for it
+        sessions.removeValue(forKey: from)?.close()
+
+        let session = PeerSession(
+            tag: from,
+            servers: iceServers,
+            isBroadcaster: true,
+            listener: self
+        )
+        sessions[from] = session
+        session.acceptOffer(data, video: camera.videoTrack, audio: camera.audioTrack)
+        viewerCount = sessions.count
+    }
+
+    /// Answer the viewers that asked while the camera was still opening.
+    private func flushPendingOffers() {
+        guard let camera, camera.isStarted, !pendingOffers.isEmpty else { return }
+        let offers = pendingOffers
+        pendingOffers.removeAll()
+        for (from, data) in offers {
+            handleOffer(from: from, data: data, camera: camera)
+        }
+    }
+
     func onRoomClosed(reason: String) {
         status = "Связь с сервером потеряна"
+        // the relay dropped the room — create it again
+        scheduleReconnect()
     }
 
     func onError(reason: String) {
         switch reason {
-        case "name-taken": status = "Это имя уже занято. Выберите другое."
+        case "name-taken":
+            status = "Это имя уже занято. Выберите другое."
+            // the old session may still be closing — try again shortly
+            scheduleReconnect()
         case "bad-name": status = "Имя: 3–24 символа, латиница, цифры, _ . -"
         case "bad-pass": status = "Пароль: 4–32 символа"
-        default: status = "Нет связи с сервером"
+        default:
+            status = "Нет связи с сервером"
+            scheduleReconnect()
         }
     }
 

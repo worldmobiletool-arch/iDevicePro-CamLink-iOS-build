@@ -65,6 +65,14 @@ final class SignalingClient: NSObject {
             return
         }
 
+        // a previous socket may still be alive — close it so it does not
+        // deliver stale messages or keep the connection open
+        task?.cancel(with: .goingAway, reason: nil)
+        task = nil
+        session?.invalidateAndCancel()
+        session = nil
+        isOpen = false
+
         let config = URLSessionConfiguration.default
         config.timeoutIntervalForRequest = 15
         config.waitsForConnectivity = true
@@ -76,12 +84,14 @@ final class SignalingClient: NSObject {
         self.task = task
         task.resume()
 
-        receiveLoop()
+        receiveLoop(task)
     }
 
-    private func receiveLoop() {
-        task?.receive { [weak self] result in
+    private func receiveLoop(_ current: URLSessionWebSocketTask) {
+        current.receive { [weak self] result in
             guard let self else { return }
+            // a stale socket must not touch the state of the new one
+            guard self.task === current else { return }
             switch result {
             case .success(let message):
                 switch message {
@@ -92,7 +102,7 @@ final class SignalingClient: NSObject {
                 @unknown default:
                     break
                 }
-                self.receiveLoop()
+                self.receiveLoop(current)
             case .failure(let error):
                 print("CamLink: socket failure \(error.localizedDescription)")
                 self.isOpen = false
@@ -214,6 +224,10 @@ final class SignalingClient: NSObject {
     func reconnect() {
         guard !isClosedByUser, let action = resumeAction else { return }
         print("CamLink: reconnecting to \(serverURL)")
+        // the old socket is dead — drop anything queued for it
+        queue.async { [weak self] in
+            self?.pending.removeAll()
+        }
         connect()
         send(action)
     }
@@ -244,6 +258,8 @@ extension SignalingClient: URLSessionWebSocketDelegate {
         webSocketTask: URLSessionWebSocketTask,
         didOpenWithProtocol protocol: String?
     ) {
+        // a stale socket must not mark the new one as open
+        guard self.task === webSocketTask else { return }
         print("CamLink: connected to \(serverURL)")
         isOpen = true
         flushPending()
@@ -255,6 +271,7 @@ extension SignalingClient: URLSessionWebSocketDelegate {
         didCloseWith closeCode: URLSessionWebSocketTask.CloseCode,
         reason: Data?
     ) {
+        guard self.task === webSocketTask else { return }
         print("CamLink: socket closed \(closeCode.rawValue)")
         isOpen = false
         if !isClosedByUser {
