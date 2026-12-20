@@ -76,11 +76,19 @@ final class PeerSession: NSObject {
             channel.delegate = self
         }
 
+        // Unified Plan: ask for one receive-only video and one receive-only
+        // audio transceiver. The legacy OfferToReceiveVideo constraint is
+        // ignored by newer libwebrtc builds, so the m-lines are added here.
+        let videoInit = RTCRtpTransceiverInit()
+        videoInit.direction = .recvOnly
+        _ = pc.addTransceiver(of: .video, init: videoInit)
+
+        let audioInit = RTCRtpTransceiverInit()
+        audioInit.direction = .recvOnly
+        _ = pc.addTransceiver(of: .audio, init: audioInit)
+
         let constraints = RTCMediaConstraints(
-            mandatoryConstraints: [
-                "OfferToReceiveAudio": "true",
-                "OfferToReceiveVideo": "true"
-            ],
+            mandatoryConstraints: nil,
             optionalConstraints: nil
         )
 
@@ -120,10 +128,7 @@ final class PeerSession: NSObject {
             }
 
             let constraints = RTCMediaConstraints(
-                mandatoryConstraints: [
-                    "OfferToReceiveAudio": "false",
-                    "OfferToReceiveVideo": "false"
-                ],
+                mandatoryConstraints: nil,
                 optionalConstraints: nil
             )
 
@@ -152,6 +157,33 @@ final class PeerSession: NSObject {
                 return
             }
             self?.flushCandidates()
+            self?.adoptRemoteTracks()
+        }
+    }
+
+    /// Pick up the tracks that the negotiated transceivers already carry.
+    /// Some libwebrtc builds deliver the track before the delegate callback
+    /// fires, so the transceivers are swept once the answer is applied.
+    private func adoptRemoteTracks() {
+        guard let pc = peerConnection else { return }
+        for transceiver in pc.transceivers {
+            if let track = transceiver.receiver.track {
+                handleRemoteTrack(track)
+            }
+        }
+    }
+
+    private func handleRemoteTrack(_ track: RTCMediaStreamTrack) {
+        if let video = track as? RTCVideoTrack {
+            guard remoteVideoTrack !== video else { return }
+            print("CamLink[\(tag)]: remote video track")
+            remoteVideoTrack = video
+            listener?.onRemoteVideo(session: self, track: video)
+        } else if let audio = track as? RTCAudioTrack {
+            guard remoteAudioTrack !== audio else { return }
+            print("CamLink[\(tag)]: remote audio track")
+            remoteAudioTrack = audio
+            audio.isEnabled = remoteAudioEnabled
         }
     }
 
@@ -241,16 +273,12 @@ extension PeerSession: RTCPeerConnectionDelegate {
 
     func peerConnection(_ peerConnection: RTCPeerConnection, didAdd rtpReceiver: RTCRtpReceiver, streams: [RTCMediaStream]) {
         guard let track = rtpReceiver.track else { return }
+        handleRemoteTrack(track)
+    }
 
-        if let video = track as? RTCVideoTrack {
-            print("CamLink[\(tag)]: remote video track")
-            remoteVideoTrack = video
-            listener?.onRemoteVideo(session: self, track: video)
-        } else if let audio = track as? RTCAudioTrack {
-            print("CamLink[\(tag)]: remote audio track")
-            remoteAudioTrack = audio
-            audio.isEnabled = remoteAudioEnabled
-        }
+    func peerConnection(_ peerConnection: RTCPeerConnection, didStartReceivingOn transceiver: RTCRtpTransceiver) {
+        guard let track = transceiver.receiver.track else { return }
+        handleRemoteTrack(track)
     }
 }
 

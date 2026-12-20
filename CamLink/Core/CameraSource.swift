@@ -24,8 +24,19 @@ final class CameraSource: NSObject {
     private(set) var isFrontCamera = false
     private(set) var isMicEnabled = true
 
-    /// The local preview view, so the user sees what is being sent.
-    weak var previewView: RTCCameraPreviewView?
+    /// The capture session that feeds the local preview view.
+    var captureSession: AVCaptureSession? { capturer?.captureSession }
+
+    /// Ask for camera + microphone access. Must be granted before capture.
+    static func requestPermissions(_ completion: @escaping (Bool) -> Void) {
+        AVCaptureDevice.requestAccess(for: .video) { videoOK in
+            AVCaptureDevice.requestAccess(for: .audio) { audioOK in
+                DispatchQueue.main.async {
+                    completion(videoOK && audioOK)
+                }
+            }
+        }
+    }
 
     init(factory: RTCPeerConnectionFactory) {
         self.factory = factory

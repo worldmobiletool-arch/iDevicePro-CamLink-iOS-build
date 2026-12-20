@@ -16,8 +16,10 @@ struct BroadcastView: View {
         ZStack {
             Color.black.ignoresSafeArea()
 
-            CameraPreviewView(preview: model.previewView)
-                .ignoresSafeArea()
+            CameraPreviewView { view in
+                model.previewView = view
+            }
+            .ignoresSafeArea()
 
             VStack(spacing: 0) {
                 topBar
@@ -184,12 +186,17 @@ struct BroadcastView: View {
 // MARK: - Camera preview wrapper
 
 /// Wraps RTCCameraPreviewView so SwiftUI can show the live camera.
+/// The created view is handed back to the model, which assigns the
+/// capture session to it.
 struct CameraPreviewView: UIViewRepresentable {
 
-    let preview: RTCCameraPreviewView?
+    let onReady: (RTCCameraPreviewView) -> Void
 
     func makeUIView(context: Context) -> RTCCameraPreviewView {
-        preview ?? RTCCameraPreviewView()
+        let view = RTCCameraPreviewView()
+        view.clipsToBounds = true
+        onReady(view)
+        return view
     }
 
     func updateUIView(_ uiView: RTCCameraPreviewView, context: Context) {}

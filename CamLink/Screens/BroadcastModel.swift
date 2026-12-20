@@ -5,6 +5,7 @@
 
 import Foundation
 import Combine
+import AVFoundation
 import WebRTC
 
 /// The camera phone: captures video + sound and streams it to every viewer.
@@ -33,14 +34,30 @@ final class BroadcastModel: NSObject, ObservableObject {
     private var reconnectAttempts = 0
     private let maxReconnect = 5
 
-    /// The preview view the camera renders into.
-    weak var previewView: RTCCameraPreviewView?
+    /// The preview view the camera renders into. Strong on purpose: the
+    /// model owns it and feeds it the capture session.
+    var previewView: RTCCameraPreviewView? {
+        didSet {
+            if let session = camera?.captureSession {
+                previewView?.captureSession = session
+            }
+        }
+    }
 
     // MARK: - Lifecycle
 
     func start() {
         Rtc.initialize()
         status = "Подключение к серверу…"
+
+        // The camera phone records the microphone and plays the remote sound.
+        let audioSession = AVAudioSession.sharedInstance()
+        do {
+            try audioSession.setCategory(.playAndRecord, mode: .videoChat, options: [.defaultToSpeaker, .allowBluetooth])
+            try audioSession.setActive(true)
+        } catch {
+            print("CamLink: audio session \(error.localizedDescription)")
+        }
 
         let name = Config.username
         let pass = Config.password
@@ -108,14 +125,26 @@ extension BroadcastModel: SignalingClient.Listener {
 
         iceServers = Rtc.iceServers(from: ice)
 
-        let camera = CameraSource(factory: Rtc.peerFactory)
-        self.camera = camera
+        // The camera and the microphone need the user's permission first.
+        CameraSource.requestPermissions { [weak self] granted in
+            guard let self else { return }
+            guard granted else {
+                self.status = "Нет доступа к камере или микрофону"
+                return
+            }
 
-        guard camera.start() else {
-            status = "Камера недоступна"
-            return
+            let camera = CameraSource(factory: Rtc.peerFactory)
+            self.camera = camera
+
+            guard camera.start() else {
+                self.status = "Камера недоступна"
+                return
+            }
+
+            // Show what is being sent in the local preview.
+            self.previewView?.captureSession = camera.captureSession
+            self.isReady = true
         }
-        isReady = true
     }
 
     func onJoined(room: String, viewerId: String, ice: [[String: Any]]) {

@@ -33,8 +33,19 @@ final class ViewerModel: NSObject, ObservableObject {
     private var reconnectAttempts = 0
     private let maxReconnect = 5
 
-    /// The view the remote video renders into.
-    weak var videoView: RTCMTLVideoView?
+    /// The view the remote video renders into. Strong on purpose: the track
+    /// keeps only a weak link to its renderer, so the model owns it.
+    var videoView: RTCMTLVideoView? {
+        didSet {
+            if let track = remoteTrack, let view = videoView {
+                track.add(view)
+            }
+        }
+    }
+
+    /// The remote video track, kept so it can be attached to a view that
+    /// appears after the track has arrived.
+    private var remoteTrack: RTCVideoTrack?
 
     init(roomCode: String, password: String) {
         self.roomCode = roomCode
@@ -55,6 +66,10 @@ final class ViewerModel: NSObject, ObservableObject {
     }
 
     func stop() {
+        if let track = remoteTrack, let view = videoView {
+            track.remove(view)
+        }
+        remoteTrack = nil
         signaling?.close()
         signaling = nil
         session?.close()
@@ -216,8 +231,11 @@ extension ViewerModel: PeerSession.Listener {
     func onRemoteVideo(session: PeerSession, track: RTCVideoTrack) {
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
+            self.remoteTrack = track
             self.isWaiting = false
-            if let view = self.videoView { track.add(view) }
+            if let view = self.videoView {
+                track.add(view)
+            }
         }
     }
 }

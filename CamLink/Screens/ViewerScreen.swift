@@ -20,8 +20,10 @@ struct ViewerScreen: View {
         ZStack {
             Color.black.ignoresSafeArea()
 
-            RemoteVideoView(view: model.videoView)
-                .ignoresSafeArea()
+            RemoteVideoView { view in
+                model.videoView = view
+            }
+            .ignoresSafeArea()
 
             if model.isWaiting {
                 waitingOverlay
@@ -189,13 +191,17 @@ struct ViewerScreen: View {
 // MARK: - Remote video wrapper
 
 /// Wraps RTCMTLVideoView so SwiftUI can show the incoming video.
+/// The created view is handed back to the model, which attaches the
+/// remote track to it (the track keeps only a weak link to the renderer).
 struct RemoteVideoView: UIViewRepresentable {
 
-    let view: RTCMTLVideoView?
+    let onReady: (RTCMTLVideoView) -> Void
 
     func makeUIView(context: Context) -> RTCMTLVideoView {
-        let renderer = view ?? RTCMTLVideoView()
+        let renderer = RTCMTLVideoView()
         renderer.videoContentMode = .scaleAspectFill
+        renderer.clipsToBounds = true
+        onReady(renderer)
         return renderer
     }
 
