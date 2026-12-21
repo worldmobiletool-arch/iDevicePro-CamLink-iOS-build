@@ -34,6 +34,9 @@ final class BroadcastModel: NSObject, ObservableObject {
     /// Offers that arrived before the camera was ready.
     private var pendingOffers: [String: [String: Any]] = [:]
 
+    /// ICE candidates that arrived before the offer was answered.
+    private var pendingCandidates: [String: [[String: Any]]] = [:]
+
     private var reconnectAttempts = 0
     private let maxReconnect = 5
 
@@ -80,6 +83,7 @@ final class BroadcastModel: NSObject, ObservableObject {
         signaling = nil
 
         pendingOffers.removeAll()
+        pendingCandidates.removeAll()
         for session in sessions.values {
             session.close()
         }
@@ -176,6 +180,7 @@ extension BroadcastModel: SignalingClient.Listener {
 
     func onViewerLeft(viewerId: String) {
         pendingOffers.removeValue(forKey: viewerId)
+        pendingCandidates.removeValue(forKey: viewerId)
         sessions.removeValue(forKey: viewerId)?.close()
         viewerCount = sessions.count
         if sessions.isEmpty {
@@ -200,7 +205,12 @@ extension BroadcastModel: SignalingClient.Listener {
             sessions[from]?.acceptAnswer(data)
 
         case "candidate":
-            sessions[from]?.addCandidate(data)
+            if let session = sessions[from] {
+                session.addCandidate(data)
+            } else {
+                // the offer is still queued — keep the candidate for later
+                pendingCandidates[from, default: []].append(data)
+            }
 
         default:
             break
@@ -219,6 +229,13 @@ extension BroadcastModel: SignalingClient.Listener {
         )
         sessions[from] = session
         session.acceptOffer(data, video: camera.videoTrack, audio: camera.audioTrack)
+
+        // candidates that arrived while the offer was queued
+        if let queued = pendingCandidates.removeValue(forKey: from) {
+            for candidate in queued {
+                session.addCandidate(candidate)
+            }
+        }
         viewerCount = sessions.count
     }
 
