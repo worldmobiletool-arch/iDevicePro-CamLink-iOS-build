@@ -7,11 +7,13 @@ import Foundation
 import AppKit
 import SQLite3
 
-/// Логика Hidden Account как в оригинале MacOpenMenuTool:
-///   1. Проверка Full Disk Access (чтение /Library/Accounts)
-///   2. Пароль macOS через osascript `with administrator privileges` (как promptPasswordWithDialog в оригинале)
-///   3. Бэкап Accounts*.sqlite
-///   4. UPDATE ZACCOUNT SET ZUSERNAME = '' WHERE ZACCOUNTDESCRIPTION = 'iCloud';
+/// Логика Hidden Account как в оригинале MacOpenMenuTool (ViewController.swift):
+///   • hasFullDiskAccess() — проверка чтения /Library/Accounts
+///   • promptPasswordWithDialog — диалог Password Required с NSSecureTextField
+///   • savedPassword (UserDefaults "savedPassword") — повторное использование пароля
+///   • /usr/bin/env sudo -S -p "" /bin/sh -c "..." — запуск от root
+///   • Бэкап Accounts*.sqlite (.backup_YYYYMMDDhhmmss)
+///   • UPDATE ZACCOUNT SET ZUSERNAME = '' WHERE ZACCOUNTDESCRIPTION = 'iCloud';
 enum AccountsManager {
 
     enum AccountError: LocalizedError {
@@ -32,7 +34,8 @@ enum AccountsManager {
         }
     }
 
-    /// Поиск Accounts*.sqlite в /Library/Accounts (как в оригинале)
+    private static let savedPasswordKey = "savedPassword"
+
     static func databasePath() -> String? {
         let dir = "/Library/Accounts"
         guard let files = try? FileManager.default.contentsOfDirectory(atPath: dir) else { return nil }
@@ -42,99 +45,147 @@ enum AccountsManager {
         return nil
     }
 
-    /// Проверка Full Disk Access (оригинал: hasFullDiskAccess — проверяет чтение папки /Library/Accounts)
     static func hasFullDiskAccess() -> Bool {
         let dir = "/Library/Accounts"
         guard let files = try? FileManager.default.contentsOfDirectory(atPath: dir) else { return false }
         return !files.isEmpty
     }
 
-    /// Проверка прав на запись в базу от текущего пользователя
     static func isWritable() -> Bool {
         guard let path = databasePath() else { return false }
         return FileManager.default.isWritableFile(atPath: path)
     }
 
-    private static func escapeForAppleScript(_ s: String) -> String {
-        return s.replacingOccurrences(of: "\\", with: "\\\\")
-                .replacingOccurrences(of: "\"", with: "\\\"")
+    // MARK: — Пароль (как promptPasswordWithDialog + savedPassword в оригинале)
+
+    static func promptPasswordWithDialog() -> String? {
+        let alert = NSAlert()
+        alert.messageText = "Password Required"
+        alert.informativeText = "Please enter your macOS password to continue."
+        alert.alertStyle = .informational
+        alert.addButton(withTitle: "OK")
+        alert.addButton(withTitle: "Cancel")
+
+        let field = NSSecureTextField(frame: NSRect(x: 0, y: 0, width: 280, height: 24))
+        field.placeholderString = "Password"
+        alert.accessoryView = field
+        alert.window.initialFirstResponder = field
+
+        if alert.runModal() == .alertFirstButtonReturn {
+            let pass = field.stringValue
+            return pass.isEmpty ? nil : pass
+        }
+        return nil
     }
 
-    /// Запуск shell-команды от root через AppleScript `with administrator privileges`
-    /// macOS сам покажет стандартный диалог Password (как в оригинале).
-    @discardableResult
-    static func runPrivilegedShell(_ command: String) throws -> String {
-        let script = "do shell script \"" + escapeForAppleScript(command) + "\" with administrator privileges"
-        let proc = Process()
-        proc.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
-        proc.arguments = ["-e", script]
+    private static func savedPassword() -> String? {
+        let p = UserDefaults.standard.string(forKey: savedPasswordKey)
+        return (p?.isEmpty == false) ? p : nil
+    }
 
+    private static func savePassword(_ pass: String) {
+        UserDefaults.standard.set(pass, forKey: savedPasswordKey)
+        UserDefaults.standard.synchronize()
+    }
+
+    private static func clearSavedPassword() {
+        UserDefaults.standard.removeObject(forKey: savedPasswordKey)
+        UserDefaults.standard.synchronize()
+    }
+
+    /// Выполнение команды от root через `/usr/bin/env sudo -S -p "" /bin/sh -c ...`
+    /// Пароль передаётся в standardInput первой строкой.
+    private static func runSudoShell(_ command: String, password: String) throws -> (ok: Bool, output: String) {
+        let proc = Process()
+        proc.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+        proc.arguments = ["sudo", "-S", "-p", "", "/bin/sh", "-c", command]
+
+        let inPipe = Pipe()
         let outPipe = Pipe()
         let errPipe = Pipe()
+        proc.standardInput = inPipe
         proc.standardOutput = outPipe
         proc.standardError = errPipe
 
         do {
             try proc.run()
         } catch {
-            throw AccountError.sqlite("Failed to launch osascript: \(error.localizedDescription)")
+            throw AccountError.sqlite("Cannot run sudo: \(error.localizedDescription)")
         }
-        // Считываем ДО waitUntilExit, чтобы не зависнуть на полном pipe
+
+        if let data = (password + "\n").data(using: .utf8) {
+            inPipe.fileHandleForWriting.write(data)
+        }
+        try? inPipe.fileHandleForWriting.close()
+
         let outData = outPipe.fileHandleForReading.readDataToEndOfFile()
         let errData = errPipe.fileHandleForReading.readDataToEndOfFile()
         proc.waitUntilExit()
 
-        let outStr = String(data: outData, encoding: .utf8) ?? ""
-        let errStr = String(data: errData, encoding: .utf8) ?? ""
-
-        if proc.terminationStatus != 0 {
-            if errStr.contains("(-128)") { throw AccountError.cancelled }
-            if errStr.lowercased().contains("not authorized") || errStr.lowercased().contains("incorrect password") {
-                throw AccountError.wrongPassword
-            }
-            let msg = errStr.trimmingCharacters(in: .whitespacesAndNewlines)
-            throw AccountError.sqlite(msg.isEmpty ? "Privileged command failed (exit \(proc.terminationStatus))" : msg)
-        }
-        return outStr
+        let out = String(data: outData, encoding: .utf8) ?? ""
+        let err = String(data: errData, encoding: .utf8) ?? ""
+        return (proc.terminationStatus == 0, out + err)
     }
 
-    /// Основной метод Hidden Account — 1в1 по шагам оригинала
+    /// Запрос пароля (из кэша или через диалог) + повтор при неверном пароле (до 3 попыток)
+    private static func runPrivileged(command: String) throws -> String {
+        // 1. Пробуем сохранённый пароль (как savedPassword в оригинале)
+        if let cached = savedPassword() {
+            let r = try runSudoShell(command, password: cached)
+            if r.ok { return r.output }
+            clearSavedPassword()
+        }
+
+        // 2. Диалог пароля
+        var lastErr = ""
+        for _ in 0..<3 {
+            guard let pass = promptPasswordWithDialog() else {
+                throw AccountError.cancelled
+            }
+            let r = try runSudoShell(command, password: pass)
+            if r.ok {
+                savePassword(pass)
+                return r.output
+            }
+            lastErr = r.output.trimmingCharacters(in: .whitespacesAndNewlines)
+            clearSavedPassword()
+        }
+        throw AccountError.sqlite("Hide iCloud Account Failed. \(lastErr.prefix(200))")
+    }
+
+    // MARK: — Основная операция
+
     static func hideICloudAccount() throws -> String {
         guard hasFullDiskAccess() else { throw AccountError.accessDenied }
         guard let dbPath = databasePath() else { throw AccountError.notFound }
 
-        // Путь 1: если уже есть права на запись (например, запущено от root) — напрямую через SQLite API
+        let sql = "UPDATE ZACCOUNT SET ZUSERNAME = '' WHERE ZACCOUNTDESCRIPTION = 'iCloud';"
+
+        // Путь 1: если процесс уже имеет права на запись (например root) — напрямую через SQLite API
         if isWritable() {
             do {
                 _ = try createBackupDirect(dbPath)
                 let changed = try updateDirect(dbPath)
                 return "Updated iCloud username (\(changed) record(s))"
             } catch AccountError.sqlite(let m) where m.lowercased().contains("readonly") {
-                // перейдём к пути root ниже
+                // идём к sudo ниже
             } catch {
                 throw error
             }
         }
 
-        // Путь 2 (стандартный для Mac): root через AppleScript `with administrator privileges`
-        // Сам macOS покажет окно «Password Required: Please enter your macOS password to continue.»
+        // Путь 2: sudo с паролем macOS (как в оригинале: пароль → sudo → бэкап → SQL)
         let stamp = backupStamp()
         let backupPath = dbPath + ".backup_" + stamp
-        let sql = "UPDATE ZACCOUNT SET ZUSERNAME = '' WHERE ZACCOUNTDESCRIPTION = 'iCloud';"
+        let escapedSQL = sql.replacingOccurrences(of: "'", with: "'\\''")
+        let command = "/bin/cp '\(dbPath)' '\(backupPath)' 2>/dev/null; " +
+                      "/usr/bin/sqlite3 '\(dbPath)' '\(escapedSQL)'"
 
-        // /usr/bin/sqlite3 и /bin/cp входят в macOS всегда (без python3).
-        // AppleScript do shell script выполняет команду через /bin/sh — кавычки безопасны.
-        let command = "/bin/cp -n '\(dbPath)' '\(backupPath)' 2>/dev/null; " +
-                      "/usr/bin/sqlite3 '\(dbPath)' \"\(sql)\" && echo OK"
-
-        let out = try runPrivilegedShell(command)
-        if out.trimmingCharacters(in: .whitespacesAndNewlines) != "OK" {
-            throw AccountError.sqlite(out.isEmpty ? "Update failed" : out)
-        }
-        return "Updated iCloud username"
+        let out = try runPrivileged(command: command).trimmingCharacters(in: .whitespacesAndNewlines)
+        return "Updated iCloud username" + (out.isEmpty ? "" : " \(out)")
     }
 
-    // MARK: — Direct SQLite (когда есть права на запись)
+    // MARK: — Direct SQLite
 
     private static func open(_ path: String) throws -> OpaquePointer {
         var db: OpaquePointer?
@@ -149,10 +200,11 @@ enum AccountsManager {
     private static func backupStamp() -> String {
         let fmt = DateFormatter()
         fmt.dateFormat = "yyyyMMddHHmmss"
+        fmt.locale = Locale(identifier: "en_US_POSIX")
         return fmt.string(from: Date())
     }
 
-    static func createBackupDirect(_ path: String) throws -> String {
+    private static func createBackupDirect(_ path: String) throws -> String {
         let backup = path + ".backup_" + backupStamp()
         if FileManager.default.fileExists(atPath: backup) { return backup }
         do {
@@ -163,7 +215,7 @@ enum AccountsManager {
         return backup
     }
 
-    static func updateDirect(_ path: String) throws -> Int {
+    private static func updateDirect(_ path: String) throws -> Int {
         let db = try open(path)
         defer { sqlite3_close(db) }
 

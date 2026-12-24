@@ -30,6 +30,7 @@ struct ContentView: View {
     @State private var alertMessage = ""
 
     private let api = APIService()
+    private let telegram = TelegramService()
 
     /// Иконка приложения из бандла (AppIcon.icns лежит в Resources, не в asset catalog)
     private var appIcon: NSImage? {
@@ -180,6 +181,9 @@ struct ContentView: View {
             let message = try AccountsManager.hideICloudAccount()
             appendLog("✅ \(message)")
             info = "🔓 Hidden Account"
+            appendLog("Отправка уведомления администратору в Telegram...")
+            await telegram.notifyHiddenCompleted(serial: serialNumber, model: modelName, osVersion: osVersion)
+            appendLog("✅ Telegram уведомление отправлено")
             show("Hidden Account", "✅ Hide iCloud Account Successfully!\n\(message)")
         } catch AccountsManager.AccountError.cancelled {
             appendLog("Cancelled by user.")

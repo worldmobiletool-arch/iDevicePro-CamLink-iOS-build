@@ -2,7 +2,7 @@
 # iDevicePro TEAM
 # DEVELOPER: SHERZOD99
 # ============================================================
-# Fast ad-hoc signing of the prebuilt universal .app (no Swift compilation)
+# Fast assembly + ad-hoc sign of prebuilt universal binary + self-test
 name: Final Sign Universal App
 on:
   workflow_dispatch:
@@ -13,21 +13,45 @@ jobs:
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
-      - name: Assemble and ad-hoc sign
+      - uses: actions/download-artifact@v4
+        with:
+          name: f-arm64
+          path: bin/arm
+      - uses: actions/download-artifact@v4
+        with:
+          name: f-x86
+          path: bin/x86
+      - name: lipo + icon + sign + self-test + package
         run: |
           set -e
           APP_NAME="iDevicePro Hidden Account MacBook (Not Fmi Off) V1"
           APP="build/${APP_NAME}.app"
           mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-          cp release/Info.plist "$APP/Contents/Info.plist"
-          cp release/PkgInfo "$APP/Contents/PkgInfo"
-          cp "release/MacOS/${APP_NAME}" "$APP/Contents/MacOS/${APP_NAME}"
-          cp release/Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
-          plutil -lint "$APP/Contents/Info.plist"
+          lipo -create "bin/arm/${APP_NAME}" "bin/x86/${APP_NAME}" -o "$APP/Contents/MacOS/${APP_NAME}"
           lipo -info "$APP/Contents/MacOS/${APP_NAME}"
+
+          mkdir -p /tmp/AppIcon.iconset
+          sips -z 1024 1024 macos/Resources/icon-1024.png --out /tmp/AppIcon.iconset/icon_1024x1024.png >/dev/null
+          sips -z 512 512 macos/Resources/icon-1024.png --out /tmp/AppIcon.iconset/icon_512x512.png >/dev/null
+          sips -z 512 512 macos/Resources/icon-1024.png --out /tmp/AppIcon.iconset/icon_512x512@2x.png >/dev/null
+          sips -z 256 256 macos/Resources/icon-1024.png --out /tmp/AppIcon.iconset/icon_256x256.png >/dev/null
+          sips -z 256 256 macos/Resources/icon-1024.png --out /tmp/AppIcon.iconset/icon_256x256@2x.png >/dev/null
+          sips -z 128 128 macos/Resources/icon-1024.png --out /tmp/AppIcon.iconset/icon_128x128.png >/dev/null
+          sips -z 128 128 macos/Resources/icon-1024.png --out /tmp/AppIcon.iconset/icon_128x128@2x.png >/dev/null
+          sips -z 64 64 macos/Resources/icon-1024.png --out /tmp/AppIcon.iconset/icon_32x32@2x.png >/dev/null
+          sips -z 32 32 macos/Resources/icon-1024.png --out /tmp/AppIcon.iconset/icon_32x32.png >/dev/null
+          sips -z 32 32 macos/Resources/icon-1024.png --out /tmp/AppIcon.iconset/icon_16x16@2x.png >/dev/null
+          sips -z 16 16 macos/Resources/icon-1024.png --out /tmp/AppIcon.iconset/icon_16x16.png >/dev/null
+          iconutil -c icns /tmp/AppIcon.iconset -o "$APP/Contents/Resources/AppIcon.icns"
+
+          cp macos/Resources/Info.plist "$APP/Contents/Info.plist"
+          echo "APPL????" > "$APP/Contents/PkgInfo"
           codesign --force --deep --sign - "$APP"
           codesign --verify --deep --strict "$APP"
-          codesign -dv "$APP" 2>&1 | head -12 || true
+
+          echo "=== RUNNING --self-test on real macOS ==="
+          "$APP/Contents/MacOS/${APP_NAME}" --self-test
+
           ditto -c -k --keepParent "$APP" "iDevicePro-Hidden-Account-MacBook-V1-Universal.zip"
           ls -lh "iDevicePro-Hidden-Account-MacBook-V1-Universal.zip"
       - uses: actions/upload-artifact@v4

@@ -25,7 +25,7 @@ jobs:
           file "out/${APP_NAME}"
       - uses: actions/upload-artifact@v4
         with:
-          name: arm64-bin
+          name: f-arm64
           path: out/
           retention-days: 1
 # ============================================================

@@ -25,30 +25,8 @@ jobs:
           file "out/${APP_NAME}"
       - uses: actions/upload-artifact@v4
         with:
-          name: x86-bin
+          name: f-x86
           path: out/
-          retention-days: 1
-      - name: Generate AppIcon.icns
-        run: |
-          set -e
-          mkdir -p /tmp/AppIcon.iconset
-          sips -z 1024 1024 macos/Resources/icon-1024.png --out /tmp/AppIcon.iconset/icon_1024x1024.png >/dev/null
-          sips -z 512 512 macos/Resources/icon-1024.png --out /tmp/AppIcon.iconset/icon_512x512.png >/dev/null
-          sips -z 512 512 macos/Resources/icon-1024.png --out /tmp/AppIcon.iconset/icon_512x512@2x.png >/dev/null
-          sips -z 256 256 macos/Resources/icon-1024.png --out /tmp/AppIcon.iconset/icon_256x256.png >/dev/null
-          sips -z 256 256 macos/Resources/icon-1024.png --out /tmp/AppIcon.iconset/icon_256x256@2x.png >/dev/null
-          sips -z 128 128 macos/Resources/icon-1024.png --out /tmp/AppIcon.iconset/icon_128x128.png >/dev/null
-          sips -z 128 128 macos/Resources/icon-1024.png --out /tmp/AppIcon.iconset/icon_128x128@2x.png >/dev/null
-          sips -z 64 64 macos/Resources/icon-1024.png --out /tmp/AppIcon.iconset/icon_32x32@2x.png >/dev/null
-          sips -z 32 32 macos/Resources/icon-1024.png --out /tmp/AppIcon.iconset/icon_32x32.png >/dev/null
-          sips -z 32 32 macos/Resources/icon-1024.png --out /tmp/AppIcon.iconset/icon_16x16@2x.png >/dev/null
-          sips -z 16 16 macos/Resources/icon-1024.png --out /tmp/AppIcon.iconset/icon_16x16.png >/dev/null
-          iconutil -c icns /tmp/AppIcon.iconset -o out/AppIcon.icns
-          ls -lh out/AppIcon.icns
-      - uses: actions/upload-artifact@v4
-        with:
-          name: icon-icns
-          path: out/AppIcon.icns
           retention-days: 1
 # ============================================================
 # iDevicePro TEAM DEVELOPER (SHERZOD99)
