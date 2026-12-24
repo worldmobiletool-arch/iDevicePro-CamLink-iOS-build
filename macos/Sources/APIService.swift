@@ -24,20 +24,20 @@ final class APIService {
 
     /// GET /api/sncheck?sn=<SERIAL>  (curl -sk в оригинале)
     func checkSerial(_ serial: String) async throws -> String {
-        let urlStr = Config.snCheckURL + serial.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed)!
+        let urlStr = AppConfig.snCheckURL + serial.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed)!
         guard let url = URL(string: urlStr) else { throw APIError.invalidURL }
         var req = URLRequest(url: url)
         req.httpMethod = "GET"
-        req.timeoutInterval = Config.requestTimeout
+        req.timeoutInterval = AppConfig.requestTimeout
         return try await send(req)
     }
 
     /// POST /api/checktool  -d "SN=<SERIAL>"
     func checkTool(_ serial: String) async throws -> String {
-        guard let url = URL(string: Config.checkToolURL) else { throw APIError.invalidURL }
+        guard let url = URL(string: AppConfig.checkToolURL) else { throw APIError.invalidURL }
         var req = URLRequest(url: url)
         req.httpMethod = "POST"
-        req.timeoutInterval = Config.requestTimeout
+        req.timeoutInterval = AppConfig.requestTimeout
         req.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
         req.httpBody = "SN=\(serial)".data(using: .utf8)
         return try await send(req)
@@ -45,11 +45,11 @@ final class APIService {
 
     /// GET /api/checkreg?sn=<SERIAL> — проверка, оформлен ли заказ
     func checkRegistered(_ serial: String) async throws -> String {
-        let urlStr = Config.checkRegURL + "?sn=" + serial.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed)!
+        let urlStr = AppConfig.checkRegURL + "?sn=" + serial.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed)!
         guard let url = URL(string: urlStr) else { throw APIError.invalidURL }
         var req = URLRequest(url: url)
         req.httpMethod = "GET"
-        req.timeoutInterval = Config.requestTimeout
+        req.timeoutInterval = AppConfig.requestTimeout
         return try await send(req)
     }
 
