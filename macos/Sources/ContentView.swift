@@ -6,19 +6,16 @@
 import SwiftUI
 import AppKit
 
-/// Точная логика оригинального MacOpenMenuTool (только Hidden Account):
-/// 1. Показать Serial Number / OS Version / Model
-/// 2. Отправить SN на сервер проверки → "Device is SUPPORTED. You can now order to Hidden Account"
-/// 3. После заказа нажать Hidden Account → скрыть iCloud-аккаунт в /Library/Accounts
-/// 4. Restore → вернуть аккаунт из бэкапа
+/// iDevicePro Hidden Account MacBook (Not Fmi Off) V1
+/// 1. Открыть на Mac → 2. Скопировать Serial Number → 3. Отправить при заказе
+/// 4. Открыть заново после заказа → Hidden Account
 struct ContentView: View {
     @State private var serialNumber = SystemInfo.serialNumber()
     @State private var osVersion = SystemInfo.osVersion()
     @State private var modelName = SystemInfo.modelIdentifier()
-    @State private var info = "MacOpenMenuTool — Hidden Account"
+    @State private var info = "iDevicePro Hidden Account MacBook (Not Fmi Off) V1"
     @State private var logText = ""
     @State private var busy = false
-    @State private var hiddenOn = false
     @State private var showAlert = false
     @State private var alertTitle = ""
     @State private var alertMessage = ""
@@ -51,16 +48,11 @@ struct ContentView: View {
                 Button("Check Serial") { Task { await checkSerial() } }
                     .buttonStyle(.borderedProminent)
                     .disabled(busy)
-                Button(hiddenOn ? "🔓 Hidden Account" : "Hidden Account") {
-                    Task { await hideAccount() }
-                }
-                .buttonStyle(.bordered)
-                .disabled(busy)
-                Button("Restore") { restoreAccount() }
+                Button("Hidden Account") { Task { await hideAccount() } }
                     .buttonStyle(.bordered)
                     .disabled(busy)
                 Spacer()
-                Text("1.0.3").font(.system(size: 10)).foregroundColor(.secondary)
+                Text("V1").font(.system(size: 10)).foregroundColor(.secondary)
             }
 
             if busy {
@@ -86,7 +78,7 @@ struct ContentView: View {
             Alert(title: Text(alertTitle), message: Text(alertMessage), dismissButton: .default(Text("OK")))
         }
         .task {
-            appendLog("MacOpenMenuTool 1.0.3 — Hidden Account")
+            appendLog("iDevicePro Hidden Account MacBook (Not Fmi Off) V1")
             appendLog("Serial Number: \(serialNumber)")
             appendLog("Full Disk Access: \(AccountsManager.hasFullDiskAccess() ? "GRANTED" : "NOT GRANTED")")
         }
@@ -103,7 +95,7 @@ struct ContentView: View {
         showAlert = true
     }
 
-    /// Шаг 2 и 3 инструкции: отправить SN, получить "SUPPORTED", сделать заказ
+    /// Шаг 2 и 3 инструкции: отправить SN на сервер
     private func checkSerial() async {
         busy = true
         defer { busy = false }
@@ -120,7 +112,6 @@ struct ContentView: View {
                 show("Serial Number", "Your Device: \(serialNumber)\n\(text.prefix(500))")
             }
         } catch {
-            // Fallback: /api/checktool (curl --max-time 10 -X POST -d "SN=...")
             appendLog("sncheck failed: \(error.localizedDescription); trying checktool...")
             do {
                 let resp = try await api.checkTool(serialNumber)
@@ -140,7 +131,7 @@ struct ContentView: View {
         defer { busy = false }
         guard AccountsManager.hasFullDiskAccess() else {
             appendLog("ERROR: Full Disk Access Required")
-            show("Full Disk Access Required", "This application requires Full Disk Access to work properly.\n\n1. Open Full Disk Access settings.\n2. Find MacOpenMenuTool in the application list.\n3. Enable Full Disk Access.\n4. Restart the application.")
+            show("Full Disk Access Required", "This application requires Full Disk Access to work properly.\n\n1. Open Full Disk Access settings.\n2. Find iDevicePro Hidden Account MacBook in the application list.\n3. Enable Full Disk Access.\n4. Restart the application.")
             return
         }
         guard let path = AccountsManager.databasePath() else {
@@ -153,28 +144,11 @@ struct ContentView: View {
             appendLog("ZACCOUNT records: \(count)")
             let changed = try AccountsManager.hideAccount(path)
             appendLog("✅ Updated iCloud username (\(changed) record(s))")
-            hiddenOn = true
             info = "🔓 Hidden Account"
             show("Hidden Account", "✅ Hide iCloud Account Successfully!")
         } catch {
             appendLog("❌ Hide iCloud Account Failed: \(error.localizedDescription)")
             show("Hidden Account", "❌ Hide iCloud Account Failed!\n\(error.localizedDescription)")
-        }
-    }
-
-    private func restoreAccount() {
-        guard let path = AccountsManager.databasePath() else {
-            show("Restore", "❌ No Accounts DB found")
-            return
-        }
-        do {
-            try AccountsManager.restore(path)
-            appendLog("Accounts database restored successfully.")
-            hiddenOn = false
-            show("Restore", "✅ Accounts database restored successfully.\nTurn off macbook internet and check iCloud OFF before restore.")
-        } catch {
-            appendLog("Restore error: \(error.localizedDescription)")
-            show("Restore", "❌ Restore error: \(error.localizedDescription)")
         }
     }
 }

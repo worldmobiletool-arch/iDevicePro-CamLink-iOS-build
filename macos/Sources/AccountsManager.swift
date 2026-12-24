@@ -6,12 +6,10 @@
 import Foundation
 import SQLite3
 
-/// Оригинальная логика Hidden Account из MacOpenMenuTool:
+/// Оригинальная логика Hidden Account из MacOpenMenuTool (без Restore):
 ///   /Library/Accounts/Accounts*.sqlite
-///   COUNT(*) FROM ZACCOUNT
+///   SELECT COUNT(*) FROM ZACCOUNT;
 ///   UPDATE ZACCOUNT SET ZUSERNAME = '' WHERE ZACCOUNTDESCRIPTION = 'iCloud'
-///   DELETE FROM ZACCOUNT;
-///   Restore из .restore_tmp / .bak
 enum AccountsManager {
 
     enum AccountError: LocalizedError {
@@ -40,27 +38,15 @@ enum AccountsManager {
         return FileManager.default.isReadableFile(atPath: path)
     }
 
-    /// Создать бэкап: <db>.backup_YYYYMMDDHHMMSS (оригинал: "Backup created:")
+    /// Создать бэкап перед изменением (оригинал: "Backup created:")
     @discardableResult
     static func createBackup(_ path: String) throws -> String {
-        let stamp = DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .none)
         let fmt = DateFormatter()
         fmt.dateFormat = "yyyyMMddHHmmss"
         let backup = path + ".backup_" + fmt.string(from: Date())
         if FileManager.default.fileExists(atPath: backup) { return backup }
         try FileManager.default.copyItem(atPath: path, toPath: backup)
-        _ = stamp
         return backup
-    }
-
-    static func lastBackup(_ path: String) -> String? {
-        guard let files = try? FileManager.default.contentsOfDirectory(atPath: (path as NSString).deletingLastPathComponent) else { return nil }
-        let base = (path as NSString).lastPathComponent
-        return files
-            .filter { $0.hasPrefix(base + ".backup_") }
-            .sorted()
-            .last
-            .map { ((path as NSString).deletingLastPathComponent as NSString).appendingPathComponent($0) }
     }
 
     static func countRecords(_ path: String) throws -> Int {
@@ -87,28 +73,6 @@ enum AccountsManager {
             throw AccountError.sqlite(String(cString: sqlite3_errmsg(db)))
         }
         return Int(sqlite3_changes(db))
-    }
-
-    /// Оригинал: DELETE FROM ZACCOUNT;
-    static func deleteAccounts(_ path: String) throws -> Int {
-        try createBackup(path)
-        let db = try open(path)
-        defer { sqlite3_close(db) }
-        guard sqlite3_exec(db, "DELETE FROM ZACCOUNT;", nil, nil, nil) == SQLITE_OK else {
-            throw AccountError.sqlite(String(cString: sqlite3_errmsg(db)))
-        }
-        return Int(sqlite3_changes(db))
-    }
-
-    /// Оригинал: Restore из бэкапа (.restore_tmp)
-    static func restore(_ path: String) throws {
-        guard let backup = lastBackup(path) else { throw AccountError.notFound }
-        let tmp = path + ".restore_tmp"
-        try FileManager.default.copyItem(atPath: backup, toPath: tmp)
-        if FileManager.default.fileExists(atPath: path) {
-            try FileManager.default.removeItem(atPath: path)
-        }
-        try FileManager.default.moveItem(atPath: tmp, toPath: path)
     }
 
     private static func open(_ path: String) throws -> OpaquePointer {

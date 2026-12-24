@@ -13,11 +13,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 }
 
 @main
-struct MacOpenMenuToolApp: App {
+struct HiddenAccountMacBookApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var delegate
 
     var body: some Scene {
-        WindowGroup("MacOpenMenuTool") {
+        WindowGroup("iDevicePro Hidden Account MacBook (Not Fmi Off) V1") {
             ContentView()
                 .frame(width: 640, height: 400)
         }
