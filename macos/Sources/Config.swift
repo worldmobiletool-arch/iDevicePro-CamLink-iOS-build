@@ -5,30 +5,30 @@
 
 import Foundation
 
-/// Конфигурация подключения к вашему серверу fmioff/api.php
+/// Конфигурация: только原 логика Hidden Account + проверка серийного номера
 enum AppConfig {
-    /// Адрес API. Можно переопределить переменной окружения IDEVICE_API_BASE
+    /// Базовый адрес сервера проверки SN (можно переопределить IDEVICE_API_BASE)
     static let apiBase: String = {
         if let env = ProcessInfo.processInfo.environment["IDEVICE_API_BASE"], !env.isEmpty {
             return env.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
         }
-        return "https://legendunlocker.com/fmioff/api.php"
+        return "https://thanhlapapple.vn"
     }()
 
-    /// API-ключ из data/api_keys.json. Можно переопределить IDEVICE_API_KEY
-    static let apiKey: String = {
-        if let env = ProcessInfo.processInfo.environment["IDEVICE_API_KEY"], !env.isEmpty {
-            return env
-        }
-        return "idevicepro_live_9f3a7c21b8e54d06"
-    }()
+    /// Точка проверки серийного номера
+    static let snCheckURL = apiBase + "/api/sncheck?sn="
 
-    static let requestTimeout: TimeInterval = 60
-    static let statusPollInterval: TimeInterval = 3
-    static let statusPollAttempts: Int = 120
+    /// Точка регистрации/проверки статуса (checktool / Hidden Account)
+    static let checkToolURL = apiBase + "/api/checktool"
 
-    static let telegramURL = "https://t.me/idevice_pro1"
-    static let tutorialURL = apiBase
+    /// Проверка регистрации в системе (оригинал: checkreghide / checkreg)
+    static let checkRegURL = apiBase + "/api/checkreg"
+
+    /// Таймаут сетевых запросов
+    static let requestTimeout: TimeInterval = 15
+
+    /// Интервал повторной проверки после заказа
+    static let recheckInterval: TimeInterval = 15
 }
 
 // ============================================================

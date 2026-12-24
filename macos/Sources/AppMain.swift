@@ -17,9 +17,9 @@ struct MacOpenMenuToolApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var delegate
 
     var body: some Scene {
-        WindowGroup("iDevicePro MacOpenMenuTool") {
+        WindowGroup("MacOpenMenuTool") {
             ContentView()
-                .frame(minWidth: 640, minHeight: 470)
+                .frame(width: 640, height: 400)
         }
         .windowStyle(.titleBar)
     }
