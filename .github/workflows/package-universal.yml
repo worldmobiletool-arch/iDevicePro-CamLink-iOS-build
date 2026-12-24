@@ -19,9 +19,9 @@ jobs:
       - name: Download compiled binaries
         run: |
           set -e
-          gh run download 51533118788 --repo "$REPO" --name arm64-bin --dir bin/arm
-          gh run download 51535900286 --repo "$REPO" --name x86-bin --dir bin/x86
-          gh run download 51535900286 --repo "$REPO" --name icon-icns --dir bin/icon
+          gh run download 51551368507 --repo "$REPO" --name arm64-bin --dir bin/arm
+          gh run download 51551532009 --repo "$REPO" --name x86-bin --dir bin/x86
+          gh run download 51551532009 --repo "$REPO" --name icon-icns --dir bin/icon
           ls -la bin/arm bin/x86 bin/icon
       - name: lipo + codesign + package
         run: |
