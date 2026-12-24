@@ -21,7 +21,6 @@ struct ContentView: View {
     @State private var info = "iDevicePro Hidden Account MacBook (Not Fmi Off) V1"
     @State private var logText = ""
     @State private var busy = false
-    @State private var authorized = false
     @State private var showAlert = false
     @State private var alertTitle = ""
     @State private var alertMessage = ""
@@ -111,12 +110,10 @@ struct ContentView: View {
             let status = try await api.checkSerial(serialNumber)
             switch status {
             case .authorized:
-                authorized = true
                 info = "✅ Device \(serialNumber) is SUPPORTED."
                 appendLog("Response: AUTHORIZED")
                 show("Serial Number", "Your Device: \(serialNumber)\n✅ Device is SUPPORTED.\n\n📣 You can now order\nto Hidden Account for the Macbook")
             case .unauthorized:
-                authorized = false
                 info = "\(serialNumber) not registered"
                 appendLog("Response: UNAUTHORIZED")
                 show("Serial Number", "Your Device: \(serialNumber)\n not registered\n\n📣 You can now order\nto Hidden Account for the Macbook")

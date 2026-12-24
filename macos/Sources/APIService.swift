@@ -27,6 +27,16 @@ final class APIService {
         case other(String)
     }
 
+    /// Ephemeral-сессия: без кэша и cookie, чтобы ответ всегда был живым
+    private let session: URLSession = {
+        let cfg = URLSessionConfiguration.ephemeral
+        cfg.requestCachePolicy = .reloadIgnoringLocalCacheData
+        cfg.urlCache = nil
+        cfg.httpCookieStorage = nil
+        cfg.timeoutIntervalForRequest = AppConfig.requestTimeout
+        return URLSession(configuration: cfg)
+    }()
+
     func checkSerial(_ serial: String) async throws -> SerialStatus {
         guard var comps = URLComponents(string: AppConfig.snCheckURL) else {
             throw APIError.invalidURL
@@ -41,7 +51,7 @@ final class APIService {
 
         let data: Data
         do {
-            (data, _) = try await URLSession.shared.data(for: req)
+            (data, _) = try await session.data(for: req)
         } catch {
             throw APIError.transport(error.localizedDescription)
         }

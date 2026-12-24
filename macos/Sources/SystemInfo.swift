@@ -4,7 +4,6 @@
 // ============================================================
 
 import Foundation
-import AppKit
 import IOKit
 
 /// Сбор информации о Mac: модель, серийный номер, версия macOS
@@ -37,21 +36,6 @@ enum SystemInfo {
         let cfStr = prop.takeRetainedValue()
         guard let swiftStr = cfStr as? String else { return "Unknown" }
         return swiftStr
-    }
-
-    /// JSON с данными устройства для параметра device_data API
-    static func deviceDataJSON() -> String {
-        let size = NSScreen.main?.visibleFrame.size
-        let payload: [String: Any] = [
-            "model": modelIdentifier(),
-            "os": osVersion(),
-            "platform": "macOS",
-            "ua": "iDevicePro MacOpenMenuTool/1.0",
-            "screen": size.map { "\($0.width)x\($0.height)" } ?? ""
-        ]
-        guard let data = try? JSONSerialization.data(withJSONObject: payload),
-              let str = String(data: data, encoding: .utf8) else { return "{}" }
-        return str
     }
 }
 
