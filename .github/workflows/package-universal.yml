@@ -2,40 +2,29 @@
 # iDevicePro TEAM
 # DEVELOPER: SHERZOD99
 # ============================================================
-# Combines arm64 + x86_64 into ad-hoc signed universal .app (M1-M5 + Intel)
-name: Package Universal Signed App
+name: Sign Universal App
 on:
   workflow_dispatch:
 
 jobs:
-  package:
+  sign:
     runs-on: macos-latest
-    timeout-minutes: 15
-    env:
-      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      REPO: worldmobiletool-arch/iDevicePro-CamLink-iOS-build
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
-      - name: Download compiled binaries
-        run: |
-          set -e
-          gh run download 51551368507 --repo "$REPO" --name arm64-bin --dir bin/arm
-          gh run download 51551532009 --repo "$REPO" --name x86-bin --dir bin/x86
-          gh run download 51551532009 --repo "$REPO" --name icon-icns --dir bin/icon
-          ls -la bin/arm bin/x86 bin/icon
-      - name: lipo + codesign + package
+      - uses: actions/download-artifact@v4
+        with:
+          name: unsigned-universal-app
+          path: unsigned
+      - name: ad-hoc codesign
         run: |
           set -e
           APP_NAME="iDevicePro Hidden Account MacBook (Not Fmi Off) V1"
-          APP="build/${APP_NAME}.app"
-          mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-          lipo -create "bin/arm/${APP_NAME}" "bin/x86/${APP_NAME}" -output "$APP/Contents/MacOS/${APP_NAME}"
-          cp macos/Resources/Info.plist "$APP/Contents/Info.plist"
-          cp bin/icon/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
-          echo "APPL????" > "$APP/Contents/PkgInfo"
-          codesign --force --deep --sign - "$APP"
-          codesign --verify --deep --strict "$APP" || true
+          APP="unsigned/${APP_NAME}.app"
+          test -f "$APP/Contents/MacOS/${APP_NAME}"
           lipo -info "$APP/Contents/MacOS/${APP_NAME}"
+          codesign --force --deep --sign - "$APP"
+          codesign --verify --deep --strict "$APP"
           ditto -c -k --keepParent "$APP" "iDevicePro-Hidden-Account-MacBook-V1-Universal.zip"
           ls -lh "iDevicePro-Hidden-Account-MacBook-V1-Universal.zip"
       - uses: actions/upload-artifact@v4
