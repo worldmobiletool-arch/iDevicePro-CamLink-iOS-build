@@ -1,0 +1,33 @@
+# ============================================================
+# iDevicePro TEAM
+# DEVELOPER: SHERZOD99
+# ============================================================
+name: Build arm64 (Apple Silicon)
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile arm64 fast
+        run: |
+          set -e
+          APP_NAME="iDevicePro Hidden Account MacBook (Not Fmi Off) V1"
+          SWIFT_FILES=$(find macos/Sources -name '*.swift' | sort | tr '\n' ' ')
+          mkdir -p out
+          time swiftc -Onone -swift-version 5 \
+            -target arm64-apple-macos12.0 \
+            -framework AppKit -framework SwiftUI -framework IOKit -lsqlite3 \
+            -o "out/${APP_NAME}" $SWIFT_FILES
+          file "out/${APP_NAME}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arm64-bin
+          path: out/
+          retention-days: 1
+# ============================================================
+# iDevicePro TEAM DEVELOPER (SHERZOD99)
+# ============================================================
