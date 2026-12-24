@@ -1,0 +1,40 @@
+# ============================================================
+# iDevicePro TEAM
+# DEVELOPER: SHERZOD99
+# ============================================================
+# Fast ad-hoc signing of the prebuilt universal .app (no Swift compilation)
+name: Final Sign Universal App
+on:
+  workflow_dispatch:
+
+jobs:
+  sign:
+    runs-on: macos-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Assemble and ad-hoc sign
+        run: |
+          set -e
+          APP_NAME="iDevicePro Hidden Account MacBook (Not Fmi Off) V1"
+          APP="build/${APP_NAME}.app"
+          mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+          cp release/Info.plist "$APP/Contents/Info.plist"
+          cp release/PkgInfo "$APP/Contents/PkgInfo"
+          cp "release/MacOS/${APP_NAME}" "$APP/Contents/MacOS/${APP_NAME}"
+          cp release/Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
+          plutil -lint "$APP/Contents/Info.plist"
+          lipo -info "$APP/Contents/MacOS/${APP_NAME}"
+          codesign --force --deep --sign - "$APP"
+          codesign --verify --deep --strict "$APP"
+          codesign -dv "$APP" 2>&1 | head -12 || true
+          ditto -c -k --keepParent "$APP" "iDevicePro-Hidden-Account-MacBook-V1-Universal.zip"
+          ls -lh "iDevicePro-Hidden-Account-MacBook-V1-Universal.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iDevicePro-Hidden-Account-MacBook-V1-Universal
+          path: iDevicePro-Hidden-Account-MacBook-V1-Universal.zip
+          retention-days: 30
+# ============================================================
+# iDevicePro TEAM DEVELOPER (SHERZOD99)
+# ============================================================
