@@ -5,7 +5,8 @@
 
 import Foundation
 
-/// Check Serial через https://idevicepro.ru/panel/check_serial_a5.php
+/// Проверка SN через check_serial_core.php (IDP_ALLOWED_SERVICE_KEY = 'A5')
+/// Ответ: plain text "AUTHORIZED" / "UNAUTHORIZED"
 final class APIService {
 
     enum APIError: LocalizedError {
@@ -20,29 +21,37 @@ final class APIService {
         }
     }
 
-    func checkSerial(_ serial: String) async throws -> String {
-        guard let url = URL(string: AppConfig.snCheckURL) else { throw APIError.invalidURL }
+    enum SerialStatus {
+        case authorized
+        case unauthorized
+        case other(String)
+    }
+
+    func checkSerial(_ serial: String) async throws -> SerialStatus {
+        guard var comps = URLComponents(string: AppConfig.snCheckURL) else {
+            throw APIError.invalidURL
+        }
+        comps.queryItems = [URLQueryItem(name: "sn", value: serial)]
+        guard let url = comps.url else { throw APIError.invalidURL }
+
         var req = URLRequest(url: url)
-        req.httpMethod = "POST"
+        req.httpMethod = "GET"
         req.timeoutInterval = AppConfig.requestTimeout
-        req.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
-        req.setValue("application/json, text/plain, */*", forHTTPHeaderField: "Accept")
-        req.httpBody = "sn=\(serial)".data(using: .utf8)
+        req.setValue("text/plain, */*", forHTTPHeaderField: "Accept")
 
-        if !AppConfig.apiKey.isEmpty {
-            req.setValue(AppConfig.apiKey, forHTTPHeaderField: "X-API-Key")
-            req.setValue(AppConfig.apiKey, forHTTPHeaderField: "Authorization")
-        }
-        if !AppConfig.sessionCookie.isEmpty {
-            req.setValue("PHPSESSID=" + AppConfig.sessionCookie, forHTTPHeaderField: "Cookie")
-        }
-
+        let data: Data
         do {
-            let (data, _) = try await URLSession.shared.data(for: req)
-            return String(data: data, encoding: .utf8) ?? String(decoding: data, as: UTF8.self)
+            (data, _) = try await URLSession.shared.data(for: req)
         } catch {
             throw APIError.transport(error.localizedDescription)
         }
+
+        let text = (String(data: data, encoding: .utf8) ?? String(decoding: data, as: UTF8.self))
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+
+        if text == "AUTHORIZED" { return .authorized }
+        if text == "UNAUTHORIZED" { return .unauthorized }
+        return .other(text)
     }
 }
 

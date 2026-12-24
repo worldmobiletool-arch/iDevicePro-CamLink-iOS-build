@@ -7,8 +7,13 @@ import SwiftUI
 import AppKit
 
 /// iDevicePro Hidden Account MacBook (Not Fmi Off) V1
-/// 1. Открыть на Mac → 2. Скопировать Serial Number → 3. Отправить при заказе
-/// 4. Открыть заново после заказа → Hidden Account
+/// Точная логика оригинала:
+/// 1. Открыть на Mac → показать Serial Number / OS Version / Model
+/// 2. Скопировать Serial Number и отправить при заказе
+/// 3. Проверка SN через check_serial_a5.php (A5):
+///    - UNAUTHORIZED → «Your Device: <SN> is not registered. You can now order to Hidden Account for the Macbook»
+///    - AUTHORIZED   → «Your Device: <SN> is SUPPORTED. You can now order to Hidden Account for the Macbook»
+/// 4. После заказа → Hidden Account (UPDATE ZACCOUNT SET ZUSERNAME = '' WHERE ZACCOUNTDESCRIPTION = 'iCloud')
 struct ContentView: View {
     @State private var serialNumber = SystemInfo.serialNumber()
     @State private var osVersion = SystemInfo.osVersion()
@@ -16,6 +21,7 @@ struct ContentView: View {
     @State private var info = "iDevicePro Hidden Account MacBook (Not Fmi Off) V1"
     @State private var logText = ""
     @State private var busy = false
+    @State private var authorized = false
     @State private var showAlert = false
     @State private var alertTitle = ""
     @State private var alertMessage = ""
@@ -35,6 +41,7 @@ struct ContentView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                     Text("Serial Number: \(serialNumber)")
                         .font(.system(size: 11, design: .monospaced))
+                        .textSelection(.enabled)
                     Text("OS Version: \(osVersion)")
                         .font(.system(size: 11, design: .monospaced))
                     Text("Model: \(modelName)")
@@ -95,23 +102,26 @@ struct ContentView: View {
         showAlert = true
     }
 
-    /// Шаг 2 и 3 инструкции: отправить SN на idevicepro.ru/panel/check_serial_a5.php
+    /// Шаг 2 и 3: проверить SN; если не зарегистрирован — предложить оформить заказ
     private func checkSerial() async {
         busy = true
         defer { busy = false }
         appendLog("Checking serial \(serialNumber)...")
         do {
-            let resp = try await api.checkSerial(serialNumber)
-            let text = resp.trimmingCharacters(in: .whitespacesAndNewlines)
-            appendLog("Response: \(text.prefix(400))")
-            if text == "UNAUTHORIZED" {
-                info = "❌ UNAUTHORIZED — нужна авторизация панели"
-                show("Check Serial", "UNAUTHORIZED\nСервер idevicepro.ru/panel/check_serial_a5.php требует сессию/ключ панели.")
-            } else if text.localizedCaseInsensitiveContains("supported") || text.localizedCaseInsensitiveContains("ok") || text.localizedCaseInsensitiveContains("registered") || text.localizedCaseInsensitiveContains("active") {
+            let status = try await api.checkSerial(serialNumber)
+            switch status {
+            case .authorized:
+                authorized = true
                 info = "✅ Device \(serialNumber) is SUPPORTED."
-                show("Serial Number", "Your Device: \(serialNumber)\n✅ Device is SUPPORTED.\nYou can now order to Hidden Account for the Macbook.")
-            } else {
-                info = "Response: \(text.prefix(60))"
+                appendLog("Response: AUTHORIZED")
+                show("Serial Number", "Your Device: \(serialNumber)\n✅ Device is SUPPORTED.\n\n📣 You can now order\nto Hidden Account for the Macbook")
+            case .unauthorized:
+                authorized = false
+                info = "\(serialNumber) not registered"
+                appendLog("Response: UNAUTHORIZED")
+                show("Serial Number", "Your Device: \(serialNumber)\n not registered\n\n📣 You can now order\nto Hidden Account for the Macbook")
+            case .other(let text):
+                appendLog("Response: \(text.prefix(300))")
                 show("Serial Number", "Your Device: \(serialNumber)\n\(text.prefix(500))")
             }
         } catch {
