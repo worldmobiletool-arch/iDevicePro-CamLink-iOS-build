@@ -1,0 +1,61 @@
+# ============================================================
+# iDevicePro TEAM
+# DEVELOPER: SHERZOD99
+# ============================================================
+# Builds MacOpenMenuTool.app (universal arm64 + x86_64) on macOS runner.
+
+name: Build macOS MacOpenMenuTool
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build MacOpenMenuTool.app
+    runs-on: macos-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show tools
+        run: |
+          sw_vers
+          xcodebuild -version
+          swiftc --version
+
+      - name: Build with swiftc (universal binary)
+        run: |
+          set -e
+          SWIFT_FILES=$(find macos/Sources -name '*.swift' | sort | tr '\n' ' ')
+          mkdir -p build/App.app/Contents/MacOS build/App.app/Contents/Resources
+          swiftc -O -swift-version 5 \
+            -target arm64-apple-macos12.0 \
+            -target x86_64-apple-macos12.0 \
+            -framework AppKit -framework SwiftUI -framework IOKit -framework SQLite3 \
+            -o build/App.app/Contents/MacOS/MacOpenMenuTool \
+            $SWIFT_FILES
+          cp macos/Resources/Info.plist build/App.app/Contents/Info.plist
+          cp macos/Resources/AppIcon.icns build/App.app/Contents/Resources/AppIcon.icns
+          echo "APPL????" > build/App.app/Contents/PkgInfo
+          codesign --force --deep --sign - build/App.app || true
+          file build/App.app/Contents/MacOS/MacOpenMenuTool
+          ls -lh build/App.app/Contents/MacOS/MacOpenMenuTool
+
+      - name: Package .app
+        run: |
+          ditto -c -k --keepParent build/App.app MacOpenMenuTool-macOS.zip
+          ls -lh MacOpenMenuTool-macOS.zip
+          unzip -l MacOpenMenuTool-macOS.zip | head -25
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MacOpenMenuTool-macOS
+          path: MacOpenMenuTool-macOS.zip
+          retention-days: 30
+
+# ============================================================
+# iDevicePro TEAM DEVELOPER (SHERZOD99)
+# ============================================================
