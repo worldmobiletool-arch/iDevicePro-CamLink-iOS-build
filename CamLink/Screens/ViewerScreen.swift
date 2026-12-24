@@ -120,7 +120,7 @@ struct ViewerScreen: View {
     // MARK: - Bottom bar
 
     private var bottomBar: some View {
-        HStack(spacing: 16) {
+        HStack(spacing: 4) {
             controlButton(icon: "arrow.triangle.2.circlepath.camera", label: "Камера", tint: Theme.text) {
                 model.switchCamera()
             }
@@ -157,16 +157,20 @@ struct ViewerScreen: View {
                 dismiss()
             }
         }
-        .padding(.top, 22)
-        .padding(.bottom, 26)
+        .padding(.vertical, 15)
+        .padding(.horizontal, 6)
         .frame(maxWidth: .infinity)
         .background(
-            LinearGradient(
-                colors: [.clear, Theme.bgDeep.opacity(0.9), Theme.bgDeep.opacity(0.96)],
-                startPoint: .top,
-                endPoint: .bottom
-            )
+            RoundedRectangle(cornerRadius: 28, style: .continuous)
+                .fill(Theme.surface.opacity(0.92))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 28, style: .continuous)
+                        .stroke(Color.white.opacity(0.08), lineWidth: 1)
+                )
+                .shadow(color: .black.opacity(0.35), radius: 16, y: 8)
         )
+        .padding(.horizontal, 12)
+        .padding(.bottom, 20)
     }
 
     private func controlButton(
@@ -177,24 +181,24 @@ struct ViewerScreen: View {
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
-            VStack(spacing: 6) {
+            VStack(spacing: 7) {
                 ZStack {
                     Circle()
-                        .fill(Theme.surface2.opacity(0.8))
-                        .overlay(Circle().stroke(Color.white.opacity(0.2), lineWidth: 1))
+                        .fill(Theme.surface2.opacity(0.9))
+                        .overlay(Circle().stroke(Color.white.opacity(0.14), lineWidth: 1))
                     Image(systemName: icon)
-                        .font(.system(size: 21, weight: .medium))
+                        .font(.system(size: 20, weight: .medium))
                         .foregroundStyle(tint)
                 }
-                .frame(width: 54, height: 54)
+                .frame(width: 50, height: 50)
                 .opacity(dim ? 0.55 : 1)
 
                 Text(label)
-                    .font(.system(size: 10))
+                    .font(.system(size: 9.5))
                     .foregroundStyle(Theme.textDim)
                     .lineLimit(1)
             }
-            .frame(width: 58)
+            .frame(maxWidth: .infinity)
         }
         .buttonStyle(.plain)
     }

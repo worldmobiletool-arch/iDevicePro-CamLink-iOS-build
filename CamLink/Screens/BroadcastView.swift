@@ -116,7 +116,7 @@ struct BroadcastView: View {
     // MARK: - Bottom bar
 
     private var bottomBar: some View {
-        HStack(spacing: 18) {
+        HStack(spacing: 6) {
             controlButton(
                 icon: "arrow.triangle.2.circlepath.camera",
                 label: "Камера",
@@ -152,16 +152,20 @@ struct BroadcastView: View {
                 dismiss()
             }
         }
-        .padding(.top, 22)
-        .padding(.bottom, 26)
+        .padding(.vertical, 16)
+        .padding(.horizontal, 8)
         .frame(maxWidth: .infinity)
         .background(
-            LinearGradient(
-                colors: [.clear, Theme.bgDeep.opacity(0.9), Theme.bgDeep.opacity(0.96)],
-                startPoint: .top,
-                endPoint: .bottom
-            )
+            RoundedRectangle(cornerRadius: 28, style: .continuous)
+                .fill(Theme.surface.opacity(0.92))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 28, style: .continuous)
+                        .stroke(Color.white.opacity(0.08), lineWidth: 1)
+                )
+                .shadow(color: .black.opacity(0.35), radius: 16, y: 8)
         )
+        .padding(.horizontal, 14)
+        .padding(.bottom, 20)
     }
 
     private func controlButton(
@@ -172,16 +176,16 @@ struct BroadcastView: View {
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
-            VStack(spacing: 6) {
+            VStack(spacing: 7) {
                 ZStack {
                     Circle()
-                        .fill(Theme.surface2.opacity(0.8))
-                        .overlay(Circle().stroke(Color.white.opacity(0.2), lineWidth: 1))
+                        .fill(Theme.surface2.opacity(0.9))
+                        .overlay(Circle().stroke(Color.white.opacity(0.14), lineWidth: 1))
                     Image(systemName: icon)
                         .font(.system(size: 22, weight: .medium))
                         .foregroundStyle(tint)
                 }
-                .frame(width: 56, height: 56)
+                .frame(width: 54, height: 54)
                 .opacity(dim ? 0.55 : 1)
 
                 Text(label)
@@ -189,7 +193,7 @@ struct BroadcastView: View {
                     .foregroundStyle(Theme.textDim)
                     .lineLimit(1)
             }
-            .frame(width: 62)
+            .frame(maxWidth: .infinity)
         }
         .buttonStyle(.plain)
     }
