@@ -5,6 +5,30 @@
 
 import SwiftUI
 
+/// A text field wrapped in a rounded box with a leading icon.
+/// Shared by the main screen and the connect screen so every input looks alike.
+@ViewBuilder
+fileprivate func camlinkFieldBox<Content: View>(
+    icon: String,
+    @ViewBuilder _ content: () -> Content
+) -> some View {
+    HStack(spacing: 11) {
+        Image(systemName: icon)
+            .font(.system(size: 16, weight: .semibold))
+            .foregroundStyle(Theme.textFaint)
+            .frame(width: 20)
+        content()
+    }
+    .padding(.horizontal, 15)
+    .frame(height: 50)
+    .background(Theme.surface)
+    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+    .overlay(
+        RoundedRectangle(cornerRadius: 14, style: .continuous)
+            .stroke(Theme.stroke, lineWidth: 1)
+    )
+}
+
 /// Main screen — simple and clear:
 ///  1. "Моя камера": set a username + password and start streaming.
 ///  2. "Смотреть чужую камеру": opens the connect screen.
@@ -83,14 +107,14 @@ struct MainView: View {
     private var header: some View {
         HStack(spacing: 14) {
             ZStack {
-                Circle()
-                    .fill(Theme.surface2.opacity(0.8))
-                    .overlay(Circle().stroke(Color.white.opacity(0.2), lineWidth: 1))
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(Theme.accentGradient)
                 Image(systemName: "camera.fill")
                     .font(.system(size: 20, weight: .semibold))
-                    .foregroundStyle(Theme.accent)
+                    .foregroundStyle(.white)
             }
             .frame(width: 46, height: 46)
+            .shadow(color: Theme.accent.opacity(0.35), radius: 8, y: 4)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text("iDevicePro CamLink")
@@ -136,39 +160,27 @@ struct MainView: View {
                 .padding(.top, 6)
 
             fieldLabel("ИМЯ (USERNAME)")
-            TextField("username", text: $name)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .font(.system(size: 17, weight: .bold))
-                .foregroundStyle(Theme.text)
-                .padding(.horizontal, 16)
-                .frame(height: 46)
-                .background(Theme.surface)
-                .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 13, style: .continuous)
-                        .stroke(Theme.stroke, lineWidth: 1)
-                )
-                .onChange(of: name) { newValue in
-                    let clean = String(newValue.lowercased().filter {
-                        ($0.isLetter || $0.isNumber) && $0.unicodeScalars.first!.value < 128
-                            || $0 == "_" || $0 == "." || $0 == "-"
-                    }.prefix(24))
-                    if clean != newValue { name = clean }
-                }
+            camlinkFieldBox(icon: "person.fill") {
+                TextField("username", text: $name)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .font(.system(size: 17, weight: .bold))
+                    .foregroundStyle(Theme.text)
+                    .onChange(of: name) { newValue in
+                        let clean = String(newValue.lowercased().filter {
+                            ($0.isLetter || $0.isNumber) && $0.unicodeScalars.first!.value < 128
+                                || $0 == "_" || $0 == "." || $0 == "-"
+                        }.prefix(24))
+                        if clean != newValue { name = clean }
+                    }
+            }
 
             fieldLabel("ПАРОЛЬ")
-            SecureField("пароль", text: $pass)
-                .font(.system(size: 17, weight: .bold))
-                .foregroundStyle(Theme.text)
-                .padding(.horizontal, 16)
-                .frame(height: 46)
-                .background(Theme.surface)
-                .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 13, style: .continuous)
-                        .stroke(Theme.stroke, lineWidth: 1)
-                )
+            camlinkFieldBox(icon: "lock.fill") {
+                SecureField("пароль", text: $pass)
+                    .font(.system(size: 17, weight: .bold))
+                    .foregroundStyle(Theme.text)
+            }
 
             Button {
                 startBroadcast()
@@ -394,14 +406,14 @@ struct ConnectView: View {
     private var hero: some View {
         VStack(alignment: .leading, spacing: 0) {
             ZStack {
-                Circle()
-                    .fill(Theme.surface2.opacity(0.8))
-                    .overlay(Circle().stroke(Color.white.opacity(0.2), lineWidth: 1))
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(Theme.accentGradient)
                 Image(systemName: "link")
                     .font(.system(size: 20, weight: .semibold))
-                    .foregroundStyle(Theme.accent)
+                    .foregroundStyle(.white)
             }
             .frame(width: 46, height: 46)
+            .shadow(color: Theme.accent.opacity(0.35), radius: 8, y: 4)
 
             Text("Смотреть камеру")
                 .font(.system(size: 22, weight: .bold))
@@ -430,46 +442,34 @@ struct ConnectView: View {
             Text("ИМЯ (USERNAME)")
                 .font(.system(size: 10, weight: .bold))
                 .foregroundStyle(Theme.textDim)
+                .padding(.bottom, 6)
 
-            TextField("username", text: $name)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .font(.system(size: 18, weight: .bold))
-                .foregroundStyle(Theme.text)
-                .padding(.horizontal, 16)
-                .frame(height: 48)
-                .background(Theme.surface)
-                .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 13, style: .continuous)
-                        .stroke(Theme.stroke, lineWidth: 1)
-                )
-                .padding(.top, 5)
-                .onChange(of: name) { newValue in
-                    let clean = String(newValue.lowercased().filter {
-                        ($0.isLetter || $0.isNumber) && $0.unicodeScalars.first!.value < 128
-                            || $0 == "_" || $0 == "." || $0 == "-"
-                    }.prefix(24))
-                    if clean != newValue { name = clean }
-                }
+            camlinkFieldBox(icon: "person.fill") {
+                TextField("username", text: $name)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .font(.system(size: 17, weight: .bold))
+                    .foregroundStyle(Theme.text)
+                    .onChange(of: name) { newValue in
+                        let clean = String(newValue.lowercased().filter {
+                            ($0.isLetter || $0.isNumber) && $0.unicodeScalars.first!.value < 128
+                                || $0 == "_" || $0 == "." || $0 == "-"
+                        }.prefix(24))
+                        if clean != newValue { name = clean }
+                    }
+            }
 
             Text("ПАРОЛЬ")
                 .font(.system(size: 10, weight: .bold))
                 .foregroundStyle(Theme.textDim)
                 .padding(.top, 12)
+                .padding(.bottom, 6)
 
-            SecureField("пароль", text: $pass)
-                .font(.system(size: 18, weight: .bold))
-                .foregroundStyle(Theme.text)
-                .padding(.horizontal, 16)
-                .frame(height: 48)
-                .background(Theme.surface)
-                .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 13, style: .continuous)
-                        .stroke(Theme.stroke, lineWidth: 1)
-                )
-                .padding(.top, 5)
+            camlinkFieldBox(icon: "lock.fill") {
+                SecureField("пароль", text: $pass)
+                    .font(.system(size: 17, weight: .bold))
+                    .foregroundStyle(Theme.text)
+            }
 
             Button {
                 connect()
