@@ -22,7 +22,6 @@ struct MacOpenMenuToolApp: App {
                 .frame(minWidth: 640, minHeight: 470)
         }
         .windowStyle(.titleBar)
-        .defaultSize(width: 640, height: 470)
     }
 }
 
