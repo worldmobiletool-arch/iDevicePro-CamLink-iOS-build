@@ -26,6 +26,11 @@ enum Theme {
     static let warn      = Color(hex: 0xF59E0B)
     static let err       = Color(hex: 0xEF4444)
 
+    // ============================================================
+    // iDevicePro TEAM
+    // DEVELOPER: SHERZOD99
+    // ============================================================
+
     /// The blue gradient used on the primary button and the hero card.
     static let accentGradient = LinearGradient(
         colors: [Color(hex: 0x3B82F6), Color(hex: 0x2B6CF6), Color(hex: 0x0B2A6B)],
@@ -53,5 +58,6 @@ extension Color {
 }
 
 // ============================================================
-// iDevicePro TEAM DEVELOPER (SHERZOD99)
+// iDevicePro TEAM
+// DEVELOPER: SHERZOD99
 // ============================================================

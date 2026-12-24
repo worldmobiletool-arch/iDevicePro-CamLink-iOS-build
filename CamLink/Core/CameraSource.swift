@@ -17,6 +17,7 @@ final class CameraSource: NSObject {
     private var videoSource: RTCVideoSource?
     private var capturer: RTCCameraVideoCapturer?
     private var audioSource: RTCAudioSource?
+    private var currentDevice: AVCaptureDevice?
 
     private(set) var videoTrack: RTCVideoTrack?
     private(set) var audioTrack: RTCAudioTrack?
@@ -71,6 +72,7 @@ final class CameraSource: NSObject {
         }
 
         capturer.startCapture(with: device, format: format, fps: 30)
+        currentDevice = device
 
         let track = factory.videoTrack(with: source, trackId: "camlink-video")
         track.isEnabled = true
@@ -99,6 +101,11 @@ final class CameraSource: NSObject {
             optionalConstraints: nil
         )
     }
+
+    // ============================================================
+    // iDevicePro TEAM
+    // DEVELOPER: SHERZOD99
+    // ============================================================
 
     // MARK: - Devices
 
@@ -143,9 +150,30 @@ final class CameraSource: NSObject {
             return
         }
 
+        // the torch belongs to the lens that is being closed
+        _ = setTorch(false)
+
         capturer.stopCapture()
         capturer.startCapture(with: device, format: format, fps: 30)
+        currentDevice = device
         isFrontCamera = next
+    }
+
+    /// Turn the torch of the active lens on or off.
+    /// Returns the real torch state (false when the lens has no torch).
+    func setTorch(_ on: Bool) -> Bool {
+        guard let device = currentDevice, device.hasTorch, device.isTorchAvailable else {
+            return false
+        }
+        do {
+            try device.lockForConfiguration()
+            defer { device.unlockForConfiguration() }
+            device.torchMode = on ? .on : .off
+            return on
+        } catch {
+            print("CamLink: torch \(error.localizedDescription)")
+            return device.torchMode == .on
+        }
     }
 
     func setMicEnabled(_ enabled: Bool) {
@@ -155,6 +183,8 @@ final class CameraSource: NSObject {
 
     func stop() {
         isStarted = false
+        _ = setTorch(false)
+        currentDevice = nil
         capturer?.stopCapture()
         capturer = nil
         videoTrack = nil
@@ -165,5 +195,6 @@ final class CameraSource: NSObject {
 }
 
 // ============================================================
-// iDevicePro TEAM DEVELOPER (SHERZOD99)
+// iDevicePro TEAM
+// DEVELOPER: SHERZOD99
 // ============================================================

@@ -13,6 +13,11 @@ struct CamLinkApp: App {
         UINavigationBar.appearance().tintColor = UIColor(Theme.accent)
     }
 
+    // ============================================================
+    // iDevicePro TEAM
+    // DEVELOPER: SHERZOD99
+    // ============================================================
+
     var body: some Scene {
         WindowGroup {
             MainView()
@@ -22,5 +27,6 @@ struct CamLinkApp: App {
 }
 
 // ============================================================
-// iDevicePro TEAM DEVELOPER (SHERZOD99)
+// iDevicePro TEAM
+// DEVELOPER: SHERZOD99
 // ============================================================

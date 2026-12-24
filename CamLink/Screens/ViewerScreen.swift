@@ -36,8 +36,15 @@ struct ViewerScreen: View {
             }
         }
         .navigationBarBackButtonHidden(true)
-        .onAppear { model.start() }
-        .onDisappear { model.stop() }
+        .onAppear {
+            // the video must not stop because the screen locked
+            UIApplication.shared.isIdleTimerDisabled = true
+            model.start()
+        }
+        .onDisappear {
+            UIApplication.shared.isIdleTimerDisabled = false
+            model.stop()
+        }
     }
 
     // MARK: - Waiting
@@ -104,6 +111,11 @@ struct ViewerScreen: View {
             )
         )
     }
+
+    // ============================================================
+    // iDevicePro TEAM
+    // DEVELOPER: SHERZOD99
+    // ============================================================
 
     // MARK: - Bottom bar
 
@@ -209,5 +221,6 @@ struct RemoteVideoView: UIViewRepresentable {
 }
 
 // ============================================================
-// iDevicePro TEAM DEVELOPER (SHERZOD99)
+// iDevicePro TEAM
+// DEVELOPER: SHERZOD99
 // ============================================================

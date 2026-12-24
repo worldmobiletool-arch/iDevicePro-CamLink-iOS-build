@@ -146,6 +146,11 @@ final class PeerSession: NSObject {
         }
     }
 
+    // ============================================================
+    // iDevicePro TEAM
+    // DEVELOPER: SHERZOD99
+    // ============================================================
+
     /// Viewer side: take the broadcaster's answer.
     func acceptAnswer(_ data: [String: Any]) {
         guard let pc = peerConnection,
@@ -220,6 +225,8 @@ final class PeerSession: NSObject {
     }
 
     func close() {
+        // closing reports a "closed" state; it must not look like a lost link
+        listener = nil
         dataChannel?.close()
         dataChannel = nil
         peerConnection?.close()
@@ -299,5 +306,6 @@ extension PeerSession: RTCDataChannelDelegate {
 }
 
 // ============================================================
-// iDevicePro TEAM DEVELOPER (SHERZOD99)
+// iDevicePro TEAM
+// DEVELOPER: SHERZOD99
 // ============================================================

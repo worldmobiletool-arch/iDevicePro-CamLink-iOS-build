@@ -31,7 +31,10 @@ final class ViewerModel: NSObject, ObservableObject {
     private var iceServers: [RTCIceServer] = []
 
     private var reconnectAttempts = 0
-    private let maxReconnect = 5
+
+    /// The planned reconnect. Only one may wait at a time: a single drop is
+    /// reported by both the socket and the peer connection.
+    private var reconnectWork: DispatchWorkItem?
 
     /// The view the remote video renders into. Strong on purpose: the track
     /// keeps only a weak link to its renderer, so the model owns it.
@@ -59,10 +62,7 @@ final class ViewerModel: NSObject, ObservableObject {
         Rtc.initialize()
         status = "Подключаемся…"
 
-        // remember this camera so the app opens it again by itself
-        if !roomCode.isEmpty && !password.isEmpty {
-            Config.setWatch(name: roomCode, pass: password)
-        }
+        applyAudio()
 
         let client = SignalingClient(serverURL: Config.server, listener: self)
         signaling = client
@@ -71,6 +71,7 @@ final class ViewerModel: NSObject, ObservableObject {
     }
 
     func stop() {
+        cancelReconnect()
         if let track = remoteTrack, let view = videoView {
             track.remove(view)
         }
@@ -92,7 +93,6 @@ final class ViewerModel: NSObject, ObservableObject {
     func toggleSound() {
         soundOn.toggle()
         session?.setRemoteAudioEnabled(soundOn)
-        applyAudio()
     }
 
     func toggleSpeaker() {
@@ -101,43 +101,58 @@ final class ViewerModel: NSObject, ObservableObject {
     }
 
     func toggleTorch() {
-        torchOn.toggle()
-        sendCommand(["cmd": "torch", "on": torchOn])
+        let next = !torchOn
+        if sendCommand(["cmd": "torch", "on": next]) {
+            torchOn = next
+        }
     }
 
     func switchCamera() {
-        sendCommand(["cmd": "switch"])
+        // switching the lens turns the torch off on the camera phone
+        if sendCommand(["cmd": "switch"]) {
+            torchOn = false
+        }
     }
 
-    private func sendCommand(_ command: [String: Any]) {
+    private func sendCommand(_ command: [String: Any]) -> Bool {
         let ok = session?.sendControl(command) ?? false
         if !ok {
             status = "Ждём видео…"
         }
+        return ok
     }
 
-    /// The remote sound is played by WebRTC through the playback category.
-    /// Muting is done on the WebRTC audio track, not on the audio session.
+    /// Loudspeaker or earpiece. Muting is done on the WebRTC audio track,
+    /// not on the audio session.
     private func applyAudio() {
-        let audioSession = AVAudioSession.sharedInstance()
-        do {
-            try audioSession.setCategory(.playback, mode: .default, options: [])
-            try audioSession.setActive(true)
-        } catch {
-            print("CamLink: audio session \(error.localizedDescription)")
-        }
+        Rtc.configureAudio(mode: .voiceChat, speaker: speakerOn)
     }
 
     private func scheduleReconnect() {
+        guard reconnectWork == nil else { return }
         reconnectAttempts += 1
         // keep trying forever: the camera phone may be rebooting or the
         // network may come back later
         let delay = min(2.0 * Double(reconnectAttempts), 15.0)
-        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+        let work = DispatchWorkItem { [weak self] in
             guard let self else { return }
+            self.reconnectWork = nil
             self.status = "Подключаемся…"
             self.signaling?.reconnect()
         }
+        reconnectWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+    }
+
+    // ============================================================
+    // iDevicePro TEAM
+    // DEVELOPER: SHERZOD99
+    // ============================================================
+
+    private func cancelReconnect() {
+        reconnectWork?.cancel()
+        reconnectWork = nil
+        reconnectAttempts = 0
     }
 }
 
@@ -151,6 +166,11 @@ extension ViewerModel: SignalingClient.Listener {
 
     func onJoined(room: String, viewerId: String, ice: [[String: Any]]) {
         reconnectAttempts = 0
+
+        // the password is right — remember this camera so the app opens it
+        // again by itself
+        Config.setWatch(name: roomCode, pass: password)
+
         iceServers = Rtc.iceServers(from: ice)
 
         // a reconnect creates a fresh peer — drop the old one first
@@ -208,7 +228,10 @@ extension ViewerModel: SignalingClient.Listener {
         case "room-full":
             status = "Комната переполнена"
             scheduleReconnect()
-        case "wrong-pass": status = "Неверный пароль"
+        case "wrong-pass":
+            status = "Неверный пароль"
+            // do not open this camera by itself with a password that fails
+            if Config.watchName == roomCode { Config.clearWatch() }
         case "bad-name": status = "Имя: 3–24 символа, латиница, цифры, _ . -"
         default:
             status = "Нет связи с сервером"
@@ -237,12 +260,12 @@ extension ViewerModel: PeerSession.Listener {
 
     func onConnectionState(session: PeerSession, state: RTCIceConnectionState) {
         DispatchQueue.main.async { [weak self] in
-            guard let self else { return }
+            // a replaced session must not trigger a reconnect
+            guard let self, self.session === session else { return }
             switch state {
             case .connected, .completed:
                 self.isWaiting = false
                 self.isLive = true
-                self.applyAudio()
             case .disconnected, .failed, .closed:
                 self.isLive = false
                 self.isWaiting = true
@@ -258,7 +281,7 @@ extension ViewerModel: PeerSession.Listener {
 
     func onRemoteVideo(session: PeerSession, track: RTCVideoTrack) {
         DispatchQueue.main.async { [weak self] in
-            guard let self else { return }
+            guard let self, self.session === session else { return }
             self.remoteTrack = track
             self.isWaiting = false
             if let view = self.videoView {
@@ -269,5 +292,6 @@ extension ViewerModel: PeerSession.Listener {
 }
 
 // ============================================================
-// iDevicePro TEAM DEVELOPER (SHERZOD99)
+// iDevicePro TEAM
+// DEVELOPER: SHERZOD99
 // ============================================================

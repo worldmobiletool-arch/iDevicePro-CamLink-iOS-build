@@ -39,13 +39,18 @@ targets:
       - package: WebRTC
         product: WebRTC
 
+# ============================================================
+# iDevicePro TEAM
+# DEVELOPER: SHERZOD99
+# ============================================================
+
     info:
       path: CamLink/Resources/Info.plist
       properties:
         CFBundleDisplayName: iDevicePro CamLink
         CFBundleName: CamLink
-        CFBundleShortVersionString: "2.3.0"
-        CFBundleVersion: "5"
+        CFBundleShortVersionString: "2.3.1"
+        CFBundleVersion: "6"
         LSRequiresIPhoneOS: true
         UILaunchScreen:
           UIColorName: LaunchBackground
@@ -72,8 +77,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.idevicepro.camlink
         PRODUCT_NAME: CamLink
-        MARKETING_VERSION: "2.3.0"
-        CURRENT_PROJECT_VERSION: "5"
+        MARKETING_VERSION: "2.3.1"
+        CURRENT_PROJECT_VERSION: "6"
         TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         CODE_SIGN_STYLE: Manual
@@ -85,5 +90,6 @@ targets:
         SWIFT_COMPILATION_MODE: wholemodule
 
 # ============================================================
-# iDevicePro TEAM DEVELOPER (SHERZOD99)
+# iDevicePro TEAM
+# DEVELOPER: SHERZOD99
 # ============================================================

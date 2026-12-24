@@ -29,8 +29,15 @@ struct BroadcastView: View {
         }
         .navigationBarBackButtonHidden(true)
         .statusBarHidden(false)
-        .onAppear { model.start() }
-        .onDisappear { model.stop() }
+        .onAppear {
+            // iOS stops the camera when the screen locks
+            UIApplication.shared.isIdleTimerDisabled = true
+            model.start()
+        }
+        .onDisappear {
+            UIApplication.shared.isIdleTimerDisabled = false
+            model.stop()
+        }
     }
 
     // MARK: - Top bar
@@ -100,6 +107,11 @@ struct BroadcastView: View {
             )
         )
     }
+
+    // ============================================================
+    // iDevicePro TEAM
+    // DEVELOPER: SHERZOD99
+    // ============================================================
 
     // MARK: - Bottom bar
 
@@ -203,5 +215,6 @@ struct CameraPreviewView: UIViewRepresentable {
 }
 
 // ============================================================
-// iDevicePro TEAM DEVELOPER (SHERZOD99)
+// iDevicePro TEAM
+// DEVELOPER: SHERZOD99
 // ============================================================

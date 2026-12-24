@@ -57,6 +57,11 @@ enum Config {
         set { UserDefaults.standard.set(newValue, forKey: keyStreaming) }
     }
 
+    // ============================================================
+    // iDevicePro TEAM
+    // DEVELOPER: SHERZOD99
+    // ============================================================
+
     // MARK: - Auto watch (viewer side)
 
     /// The camera phone this phone was watching last.
@@ -107,5 +112,6 @@ enum Config {
 }
 
 // ============================================================
-// iDevicePro TEAM DEVELOPER (SHERZOD99)
+// iDevicePro TEAM
+// DEVELOPER: SHERZOD99
 // ============================================================

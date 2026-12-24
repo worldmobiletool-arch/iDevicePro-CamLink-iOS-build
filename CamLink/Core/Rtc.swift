@@ -4,6 +4,7 @@
 // ============================================================
 
 import Foundation
+import AVFoundation
 import WebRTC
 
 /// Shared WebRTC plumbing: the factory, the ICE servers and the SDP helper.
@@ -24,6 +25,31 @@ enum Rtc {
         if factory == nil { initialize() }
         return factory!
     }
+
+    /// Set the audio route through WebRTC's own session, so WebRTC does not
+    /// replace it when the call audio starts. Headphones keep priority over
+    /// the loudspeaker.
+    static func configureAudio(mode: AVAudioSession.Mode, speaker: Bool) {
+        let config = RTCAudioSessionConfiguration.webRTC()
+        config.category = AVAudioSession.Category.playAndRecord.rawValue
+        config.mode = mode.rawValue
+        config.categoryOptions = speaker ? [.allowBluetooth, .defaultToSpeaker] : [.allowBluetooth]
+        RTCAudioSessionConfiguration.setWebRTC(config)
+
+        let session = RTCAudioSession.sharedInstance()
+        session.lockForConfiguration()
+        defer { session.unlockForConfiguration() }
+        do {
+            try session.setConfiguration(config)
+        } catch {
+            print("CamLink: audio session \(error.localizedDescription)")
+        }
+    }
+
+    // ============================================================
+    // iDevicePro TEAM
+    // DEVELOPER: SHERZOD99
+    // ============================================================
 
     /// Turn the relay's ICE list into WebRTC servers.
     static func iceServers(from list: [[String: Any]]) -> [RTCIceServer] {
@@ -83,5 +109,6 @@ enum Rtc {
 }
 
 // ============================================================
-// iDevicePro TEAM DEVELOPER (SHERZOD99)
+// iDevicePro TEAM
+// DEVELOPER: SHERZOD99
 // ============================================================

@@ -302,6 +302,11 @@ struct MainView: View {
 
     // MARK: - Actions
 
+    // ============================================================
+    // iDevicePro TEAM
+    // DEVELOPER: SHERZOD99
+    // ============================================================
+
     private func startBroadcast() {
         let cleanName = name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         guard Config.isValidName(cleanName) else {
@@ -364,7 +369,8 @@ struct ConnectView: View {
             Text(errorText ?? "")
         }
         .onAppear {
-            name = Config.username
+            // the last watched camera; keep what the user already typed
+            if name.isEmpty { name = Config.watchName }
         }
     }
 
@@ -603,5 +609,6 @@ struct ServerSettingsView: View {
 }
 
 // ============================================================
-// iDevicePro TEAM DEVELOPER (SHERZOD99)
+// iDevicePro TEAM
+// DEVELOPER: SHERZOD99
 // ============================================================

@@ -156,6 +156,11 @@ final class SignalingClient: NSObject {
         }
     }
 
+    // ============================================================
+    // iDevicePro TEAM
+    // DEVELOPER: SHERZOD99
+    // ============================================================
+
     private func parseIce(_ value: Any?) -> [[String: Any]] {
         guard let array = value as? [[String: Any]] else { return [] }
         return array
@@ -281,5 +286,6 @@ extension SignalingClient: URLSessionWebSocketDelegate {
 }
 
 // ============================================================
-// iDevicePro TEAM DEVELOPER (SHERZOD99)
+// iDevicePro TEAM
+// DEVELOPER: SHERZOD99
 // ============================================================

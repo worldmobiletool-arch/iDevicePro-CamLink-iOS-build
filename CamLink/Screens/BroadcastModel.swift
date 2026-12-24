@@ -38,7 +38,10 @@ final class BroadcastModel: NSObject, ObservableObject {
     private var pendingCandidates: [String: [[String: Any]]] = [:]
 
     private var reconnectAttempts = 0
-    private let maxReconnect = 5
+
+    /// The planned reconnect. Only one may wait at a time: a single drop is
+    /// reported by both the socket and the peer connection.
+    private var reconnectWork: DispatchWorkItem?
 
     /// The preview view the camera renders into. Strong on purpose: the
     /// model owns it and feeds it the capture session.
@@ -60,13 +63,7 @@ final class BroadcastModel: NSObject, ObservableObject {
         Config.isStreaming = true
 
         // The camera phone records the microphone and plays the remote sound.
-        let audioSession = AVAudioSession.sharedInstance()
-        do {
-            try audioSession.setCategory(.playAndRecord, mode: .videoChat, options: [.defaultToSpeaker, .allowBluetooth])
-            try audioSession.setActive(true)
-        } catch {
-            print("CamLink: audio session \(error.localizedDescription)")
-        }
+        Rtc.configureAudio(mode: .videoChat, speaker: true)
 
         let name = Config.username
         let pass = Config.password
@@ -79,6 +76,7 @@ final class BroadcastModel: NSObject, ObservableObject {
 
     func stop() {
         Config.isStreaming = false
+        cancelReconnect()
         signaling?.close()
         signaling = nil
 
@@ -98,6 +96,8 @@ final class BroadcastModel: NSObject, ObservableObject {
     func switchCamera() {
         camera?.switchCamera()
         isFrontCamera = camera?.isFrontCamera ?? false
+        // switching the lens turns the torch off
+        isTorchOn = false
     }
 
     func toggleMic() {
@@ -107,19 +107,28 @@ final class BroadcastModel: NSObject, ObservableObject {
     }
 
     func toggleTorch() {
-        // iOS has no public torch API through WebRTC; the button reports it
-        isTorchOn.toggle()
+        isTorchOn = camera?.setTorch(!isTorchOn) ?? false
     }
 
     private func scheduleReconnect() {
+        guard reconnectWork == nil else { return }
         reconnectAttempts += 1
         // keep trying forever: the network may come back later
         let delay = min(2.0 * Double(reconnectAttempts), 15.0)
-        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+        let work = DispatchWorkItem { [weak self] in
             guard let self else { return }
+            self.reconnectWork = nil
             self.status = "Подключение к серверу…"
             self.signaling?.reconnect()
         }
+        reconnectWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+    }
+
+    private func cancelReconnect() {
+        reconnectWork?.cancel()
+        reconnectWork = nil
+        reconnectAttempts = 0
     }
 }
 
@@ -168,6 +177,11 @@ extension BroadcastModel: SignalingClient.Listener {
             self.flushPendingOffers()
         }
     }
+
+    // ============================================================
+    // iDevicePro TEAM
+    // DEVELOPER: SHERZOD99
+    // ============================================================
 
     func onJoined(room: String, viewerId: String, ice: [[String: Any]]) {
         // the broadcaster never joins; ignore
@@ -290,7 +304,8 @@ extension BroadcastModel: PeerSession.Listener {
 
     func onConnectionState(session: PeerSession, state: RTCIceConnectionState) {
         DispatchQueue.main.async { [weak self] in
-            guard let self else { return }
+            // a replaced session must not touch the current one
+            guard let self, self.sessions[session.tag] === session else { return }
             switch state {
             case .connected, .completed:
                 self.status = "Готово"
@@ -307,18 +322,22 @@ extension BroadcastModel: PeerSession.Listener {
     }
 
     func onControl(session: PeerSession, message: [String: Any]) {
-        switch message["cmd"] as? String ?? "" {
-        case "switch":
-            switchCamera()
-        case "torch":
-            let on = message["on"] as? Bool ?? false
-            isTorchOn = on
-        case "mic":
-            let on = message["on"] as? Bool ?? true
-            isMicOn = on
-            camera?.setMicEnabled(on)
-        default:
-            break
+        // commands arrive on a WebRTC thread, the screen state lives on main
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            switch message["cmd"] as? String ?? "" {
+            case "switch":
+                self.switchCamera()
+            case "torch":
+                let on = message["on"] as? Bool ?? false
+                self.isTorchOn = self.camera?.setTorch(on) ?? false
+            case "mic":
+                let on = message["on"] as? Bool ?? true
+                self.isMicOn = on
+                self.camera?.setMicEnabled(on)
+            default:
+                break
+            }
         }
     }
 
@@ -328,5 +347,6 @@ extension BroadcastModel: PeerSession.Listener {
 }
 
 // ============================================================
-// iDevicePro TEAM DEVELOPER (SHERZOD99)
+// iDevicePro TEAM
+// DEVELOPER: SHERZOD99
 // ============================================================
