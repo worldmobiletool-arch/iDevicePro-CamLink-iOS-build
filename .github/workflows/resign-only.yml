@@ -1,0 +1,38 @@
+# ============================================================
+# iDevicePro TEAM
+# DEVELOPER: SHERZOD99
+# ============================================================
+name: Resign Universal App Only
+on:
+  workflow_dispatch:
+
+jobs:
+  resign:
+    runs-on: macos-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: unsigned-universal-app
+          path: unsigned
+      - name: ad-hoc codesign only
+        run: |
+          set -e
+          APP_NAME="iDevicePro Hidden Account MacBook (Not Fmi Off) V1"
+          APP="unsigned/${APP_NAME}.app"
+          test -f "$APP/Contents/MacOS/${APP_NAME}"
+          lipo -info "$APP/Contents/MacOS/${APP_NAME}"
+          plutil -lint "$APP/Contents/Info.plist"
+          codesign --force --deep --sign - "$APP"
+          codesign --verify --deep --strict "$APP"
+          ditto -c -k --keepParent "$APP" "iDevicePro-Hidden-Account-MacBook-V1-Universal.zip"
+          ls -lh "iDevicePro-Hidden-Account-MacBook-V1-Universal.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iDevicePro-Hidden-Account-MacBook-V1-Universal
+          path: iDevicePro-Hidden-Account-MacBook-V1-Universal.zip
+          retention-days: 30
+# ============================================================
+# iDevicePro TEAM DEVELOPER (SHERZOD99)
+# ============================================================
