@@ -5,62 +5,44 @@
 
 import Foundation
 
-/// Только проверка серийного номера и статуса Hidden Account (как в оригинале)
+/// Check Serial через https://idevicepro.ru/panel/check_serial_a5.php
 final class APIService {
 
     enum APIError: LocalizedError {
         case invalidURL
         case transport(String)
-        case server(String)
 
         var errorDescription: String? {
             switch self {
             case .invalidURL: return "Invalid URL"
             case .transport(let m): return "Connection error: \(m)"
-            case .server(let m): return "Server error: \(m)"
             }
         }
     }
 
-    /// GET /api/sncheck?sn=<SERIAL>  (curl -sk в оригинале)
     func checkSerial(_ serial: String) async throws -> String {
-        let urlStr = AppConfig.snCheckURL + serial.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed)!
-        guard let url = URL(string: urlStr) else { throw APIError.invalidURL }
-        var req = URLRequest(url: url)
-        req.httpMethod = "GET"
-        req.timeoutInterval = AppConfig.requestTimeout
-        return try await send(req)
-    }
-
-    /// POST /api/checktool  -d "SN=<SERIAL>"
-    func checkTool(_ serial: String) async throws -> String {
-        guard let url = URL(string: AppConfig.checkToolURL) else { throw APIError.invalidURL }
+        guard let url = URL(string: AppConfig.snCheckURL) else { throw APIError.invalidURL }
         var req = URLRequest(url: url)
         req.httpMethod = "POST"
         req.timeoutInterval = AppConfig.requestTimeout
         req.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
-        req.httpBody = "SN=\(serial)".data(using: .utf8)
-        return try await send(req)
-    }
+        req.setValue("application/json, text/plain, */*", forHTTPHeaderField: "Accept")
+        req.httpBody = "sn=\(serial)".data(using: .utf8)
 
-    /// GET /api/checkreg?sn=<SERIAL> — проверка, оформлен ли заказ
-    func checkRegistered(_ serial: String) async throws -> String {
-        let urlStr = AppConfig.checkRegURL + "?sn=" + serial.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed)!
-        guard let url = URL(string: urlStr) else { throw APIError.invalidURL }
-        var req = URLRequest(url: url)
-        req.httpMethod = "GET"
-        req.timeoutInterval = AppConfig.requestTimeout
-        return try await send(req)
-    }
+        if !AppConfig.apiKey.isEmpty {
+            req.setValue(AppConfig.apiKey, forHTTPHeaderField: "X-API-Key")
+            req.setValue(AppConfig.apiKey, forHTTPHeaderField: "Authorization")
+        }
+        if !AppConfig.sessionCookie.isEmpty {
+            req.setValue("PHPSESSID=" + AppConfig.sessionCookie, forHTTPHeaderField: "Cookie")
+        }
 
-    private func send(_ req: URLRequest) async throws -> String {
-        let data: Data
         do {
-            (data, _) = try await URLSession.shared.data(for: req)
+            let (data, _) = try await URLSession.shared.data(for: req)
+            return String(data: data, encoding: .utf8) ?? String(decoding: data, as: UTF8.self)
         } catch {
             throw APIError.transport(error.localizedDescription)
         }
-        return String(data: data, encoding: .utf8) ?? String(decoding: data, as: UTF8.self)
     }
 }
 

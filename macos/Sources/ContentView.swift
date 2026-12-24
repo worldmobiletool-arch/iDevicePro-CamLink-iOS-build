@@ -95,7 +95,7 @@ struct ContentView: View {
         showAlert = true
     }
 
-    /// Шаг 2 и 3 инструкции: отправить SN на сервер
+    /// Шаг 2 и 3 инструкции: отправить SN на idevicepro.ru/panel/check_serial_a5.php
     private func checkSerial() async {
         busy = true
         defer { busy = false }
@@ -104,24 +104,19 @@ struct ContentView: View {
             let resp = try await api.checkSerial(serialNumber)
             let text = resp.trimmingCharacters(in: .whitespacesAndNewlines)
             appendLog("Response: \(text.prefix(400))")
-            if text.localizedCaseInsensitiveContains("supported") || text.localizedCaseInsensitiveContains("ok") || text.localizedCaseInsensitiveContains("registered") {
+            if text == "UNAUTHORIZED" {
+                info = "❌ UNAUTHORIZED — нужна авторизация панели"
+                show("Check Serial", "UNAUTHORIZED\nСервер idevicepro.ru/panel/check_serial_a5.php требует сессию/ключ панели.")
+            } else if text.localizedCaseInsensitiveContains("supported") || text.localizedCaseInsensitiveContains("ok") || text.localizedCaseInsensitiveContains("registered") || text.localizedCaseInsensitiveContains("active") {
                 info = "✅ Device \(serialNumber) is SUPPORTED."
                 show("Serial Number", "Your Device: \(serialNumber)\n✅ Device is SUPPORTED.\nYou can now order to Hidden Account for the Macbook.")
             } else {
-                info = "❌ Device not supported / not registered"
+                info = "Response: \(text.prefix(60))"
                 show("Serial Number", "Your Device: \(serialNumber)\n\(text.prefix(500))")
             }
         } catch {
-            appendLog("sncheck failed: \(error.localizedDescription); trying checktool...")
-            do {
-                let resp = try await api.checkTool(serialNumber)
-                appendLog("Response: \(resp.prefix(400))")
-                info = "✅ Device \(serialNumber) is SUPPORTED."
-                show("Serial Number", "Your Device: \(serialNumber)\n\(resp.prefix(500))")
-            } catch {
-                appendLog("Request failed: \(error.localizedDescription)")
-                show("Error", "Request failed with status: \(error.localizedDescription)")
-            }
+            appendLog("Request failed: \(error.localizedDescription)")
+            show("Error", "Request failed with status: \(error.localizedDescription)")
         }
     }
 

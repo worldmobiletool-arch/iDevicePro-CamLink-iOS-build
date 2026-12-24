@@ -5,30 +5,29 @@
 
 import Foundation
 
-/// Конфигурация: только原 логика Hidden Account + проверка серийного номера
+/// Конфигурация: iDevicePro Hidden Account MacBook (Not Fmi Off) V1
 enum AppConfig {
-    /// Базовый адрес сервера проверки SN (можно переопределить IDEVICE_API_BASE)
+    /// Основной адрес Check Serial (можно переопределить IDEVICE_API_BASE)
     static let apiBase: String = {
         if let env = ProcessInfo.processInfo.environment["IDEVICE_API_BASE"], !env.isEmpty {
             return env.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
         }
-        return "https://thanhlapapple.vn"
+        return "https://idevicepro.ru/panel"
     }()
 
-    /// Точка проверки серийного номера
-    static let snCheckURL = apiBase + "/api/sncheck?sn="
+    static let snCheckURL = apiBase + "/check_serial_a5.php"
 
-    /// Точка регистрации/проверки статуса (checktool / Hidden Account)
-    static let checkToolURL = apiBase + "/api/checktool"
+    /// Необязательный токен/ключ для авторизации на панели (IDEVICE_API_KEY)
+    static let apiKey: String = {
+        ProcessInfo.processInfo.environment["IDEVICE_API_KEY"] ?? ""
+    }()
 
-    /// Проверка регистрации в системе (оригинал: checkreghide / checkreg)
-    static let checkRegURL = apiBase + "/api/checkreg"
+    /// Необязательный cookie сессии панели (IDEVICE_SESSION)
+    static let sessionCookie: String = {
+        ProcessInfo.processInfo.environment["IDEVICE_SESSION"] ?? ""
+    }()
 
-    /// Таймаут сетевых запросов
     static let requestTimeout: TimeInterval = 15
-
-    /// Интервал повторной проверки после заказа
-    static let recheckInterval: TimeInterval = 15
 }
 
 // ============================================================
