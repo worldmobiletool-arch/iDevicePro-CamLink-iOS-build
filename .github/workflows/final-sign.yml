@@ -13,14 +13,14 @@ jobs:
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: f-arm64
-          path: bin/arm
-      - uses: actions/download-artifact@v4
-        with:
-          name: f-x86
-          path: bin/x86
+      - name: Download compiled binaries from both runs
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          gh run download 51816264888 --repo worldmobiletool-arch/iDevicePro-CamLink-iOS-build --name f-arm64 --dir bin/arm
+          gh run download 51818913168 --repo worldmobiletool-arch/iDevicePro-CamLink-iOS-build --name f-x86 --dir bin/x86
+          ls -la bin/arm bin/x86
       - name: lipo + icon + sign + self-test + package
         run: |
           set -e
